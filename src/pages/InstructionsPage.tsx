@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Icon } from '../components/ui/Icon'
 
 interface InstructionsPageProps {
@@ -6,6 +7,8 @@ interface InstructionsPageProps {
 }
 
 export function InstructionsPage({ onStartRegistration, guestEnabled = true }: InstructionsPageProps) {
+  const [guestAcknowledged, setGuestAcknowledged] = useState(false)
+
   return (
     <div className="page instructions-page prototype-page">
       {/* 00 | Hero Event Banner */}
@@ -327,11 +330,35 @@ export function InstructionsPage({ onStartRegistration, guestEnabled = true }: I
 
       {/* Footer Navigation Action */}
       {onStartRegistration && (
-        <div className="instructions-actions">
-          <button type="button" className="flow-primary" onClick={onStartRegistration}>
-            View Registration Details <Icon name="arrow" size={18} />
-          </button>
-        </div>
+        <>
+          {guestEnabled && (
+            <section className={`instructions-guest-acknowledgement ${guestAcknowledged ? 'accepted' : ''}`}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={guestAcknowledged}
+                  onChange={(event) => setGuestAcknowledged(event.target.checked)}
+                />
+                <span>
+                  <strong>Guest arrangements acknowledgement</strong>
+                  <small>
+                    I understand and agree that the university will not provide accommodation, food, or refreshments for guests. I must make my own arrangements for any accompanying guest.
+                  </small>
+                </span>
+              </label>
+            </section>
+          )}
+          <div className="instructions-actions">
+            <button
+              type="button"
+              className="flow-primary"
+              onClick={onStartRegistration}
+              disabled={guestEnabled && !guestAcknowledged}
+            >
+              View Registration Details <Icon name="arrow" size={18} />
+            </button>
+          </div>
+        </>
       )}
     </div>
   )

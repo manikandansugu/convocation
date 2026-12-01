@@ -347,7 +347,6 @@ function App() {
         faculty={currentFaculty}
         initialTab={staffInitialTab}
         guestEnabled={guestEnabled}
-        onGuestEnabledChange={updateGuestAccess}
         certificateStatuses={certificateStatuses}
         onCertificateStatusChange={updateCertificateStatus}
         onLogout={logout}

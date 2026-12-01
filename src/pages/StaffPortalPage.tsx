@@ -18,7 +18,6 @@ interface StaffPortalPageProps {
   initialTab?: StaffTab
   onLogout: () => void
   guestEnabled?: boolean
-  onGuestEnabledChange?: (enabled: boolean) => void
   certificateStatuses?: CertificateStatusMap
   onCertificateStatusChange?: (registerNumber: string, status: CertificateStatus) => void
 }
@@ -156,7 +155,6 @@ export function StaffPortalPage({
   initialTab = 'instructions',
   onLogout,
   guestEnabled = true,
-  onGuestEnabledChange,
   certificateStatuses = {},
   onCertificateStatusChange,
 }: StaffPortalPageProps) {
@@ -554,13 +552,6 @@ export function StaffPortalPage({
               <div className="profile-popup-detail">
                 <span>Department</span>
                 <strong>{currentFaculty.department}</strong>
-              </div>
-              <div className="profile-guest-toggle">
-                <div><strong>Guest access</strong><span>{guestEnabled ? 'Guest features are visible' : 'Guest features are hidden'}</span></div>
-                <button type="button" role="switch" aria-checked={guestEnabled} className={guestEnabled ? 'enabled' : ''} onClick={() => onGuestEnabledChange?.(!guestEnabled)}>
-                  <span className="profile-toggle-track"><i /></span>
-                  <span className="profile-toggle-state">{guestEnabled ? 'On' : 'Off'}</span>
-                </button>
               </div>
               <button
                 type="button"

@@ -30,7 +30,6 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   const [password, setPassword] = useState('123456')
   const [studentError, setStudentError] = useState('')
   const [inAbsentiaStudent, setInAbsentiaStudent] = useState<COEStudent | null>(null)
-  const [guestDisclaimerAccepted, setGuestDisclaimerAccepted] = useState(false)
 
   // Faculty and staff sign-in state
   const [operationsNetId, setOperationsNetId] = useState('FACMCA01')
@@ -48,11 +47,6 @@ export function LoginPage({ onLogin }: LoginPageProps) {
     const query = netId.trim().toUpperCase()
     if (!query) {
       setStudentError('Please enter your NetID or Register Number.')
-      return
-    }
-
-    if (!guestDisclaimerAccepted) {
-      setStudentError('Please acknowledge the guest accommodation and refreshments disclaimer before continuing.')
       return
     }
 
@@ -280,30 +274,13 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                     </button>
                   </div>
 
-                  <label className={`login-guest-disclaimer ${guestDisclaimerAccepted ? 'accepted' : ''}`}>
-                    <input
-                      type="checkbox"
-                      checked={guestDisclaimerAccepted}
-                      onChange={(event) => {
-                        setGuestDisclaimerAccepted(event.target.checked)
-                        if (event.target.checked) setStudentError('')
-                      }}
-                    />
-                    <span>
-                      <strong>Guest arrangements acknowledgement</strong>
-                      <small>
-                        I understand and agree that the university will not provide accommodation, food, or refreshments for guests. I must make my own arrangements for any accompanying guest.
-                      </small>
-                    </span>
-                  </label>
-
                   {studentError && (
                     <p className="login-error" role="alert">
                       <Icon name="x" size={16} /> {studentError}
                     </p>
                   )}
 
-                  <button type="submit" className="login-submit" disabled={isSubmitting || !guestDisclaimerAccepted}>
+                  <button type="submit" className="login-submit" disabled={isSubmitting}>
                     {isSubmitting ? (
                       <><span className="spinner" /> Verifying COE Approved List…</>
                     ) : (
