@@ -8,6 +8,7 @@ import type { FacultyMember } from '../types/faculty'
 import studentPortraitGrid from '../assets/indian-student-portraits-grid.jpg'
 import { SeatingLayout, type SeatAllocation } from '../components/seating/SeatingLayout'
 import { StaffInstructionsPage } from './StaffInstructionsPage'
+import type { CertificateStatus, CertificateStatusMap } from '../types/certificate'
 
 export type StaffTab = 'counter' | 'tokens' | 'auditorium-entry' | 'seating' | 'faculty-distribution' | 'roster' | 'instructions'
 
@@ -18,6 +19,8 @@ interface StaffPortalPageProps {
   onLogout: () => void
   guestEnabled?: boolean
   onGuestEnabledChange?: (enabled: boolean) => void
+  certificateStatuses?: CertificateStatusMap
+  onCertificateStatusChange?: (registerNumber: string, status: CertificateStatus) => void
 }
 
 const getKitIssuedCount = (student: StudentRosterRecord) =>
@@ -154,8 +157,25 @@ export function StaffPortalPage({
   onLogout,
   guestEnabled = true,
   onGuestEnabledChange,
+  certificateStatuses = {},
+  onCertificateStatusChange,
 }: StaffPortalPageProps) {
-  const initialFacultyRoster = INITIAL_ROSTER.filter((student) => student.assignedFacultyId === faculty.id)
+  const initialFacultyRoster = INITIAL_ROSTER
+    .filter((student) => student.assignedFacultyId === faculty.id)
+    .map((student) => {
+      const certificate = certificateStatuses[student.registerNumber]
+      return certificate
+        ? {
+            ...student,
+            degreeDistributed: certificate.issued,
+            degreeDistributedAt: certificate.issuedAt,
+            certificateReceived: certificate.received,
+            certificateReceivedAt: certificate.receivedAt,
+            certificateAcknowledged: Boolean(certificate.staffAcknowledged),
+            certificateAcknowledgedAt: certificate.staffAcknowledgedAt,
+          }
+        : student
+    })
   const initialStudentId = initialFacultyRoster[0]?.id || INITIAL_ROSTER[0].id
   const [activeTab, setActiveTab] = useState<StaffTab>(initialTab)
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -227,20 +247,68 @@ export function StaffPortalPage({
   const distributedCount = assignedStudents.filter((s) => s.degreeDistributed).length
   const pendingCount = assignedStudents.length - distributedCount
 
+  const updateCertificateIssuance = (studentId: string, issued: boolean) => {
+    const student = roster.find((item) => item.id === studentId)
+    if (!student) return
+
+    const issuedAt = issued
+      ? new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+      : undefined
+    const nextStatus: CertificateStatus = issued
+      ? {
+          issued: true,
+          issuedAt,
+          issuedBy: staff.name,
+          received: false,
+          staffAcknowledged: false,
+        }
+      : { issued: false, received: false }
+
+    setRoster((current) => current.map((item) => (
+      item.id === studentId
+        ? {
+            ...item,
+            degreeDistributed: issued,
+            degreeDistributedAt: issuedAt,
+            certificateReceived: false,
+            certificateReceivedAt: undefined,
+            certificateAcknowledged: false,
+            certificateAcknowledgedAt: undefined,
+            photoSessionCompleted: issued ? false : item.photoSessionCompleted,
+          }
+        : item
+    )))
+    onCertificateStatusChange?.(student.registerNumber, nextStatus)
+  }
+
+  const acknowledgeStudentCertificateConfirmation = (studentId: string) => {
+    const student = roster.find((item) => item.id === studentId)
+    if (!student?.degreeDistributed || !student.certificateReceived || student.certificateAcknowledged) return
+
+    const acknowledgedAt = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+    const existing = certificateStatuses[student.registerNumber] || {
+      issued: true,
+      issuedAt: student.degreeDistributedAt,
+      issuedBy: staff.name,
+      received: true,
+      receivedAt: student.certificateReceivedAt,
+      receivedBy: student.name,
+    }
+    const nextStatus: CertificateStatus = {
+      ...existing,
+      staffAcknowledged: true,
+      staffAcknowledgedAt: acknowledgedAt,
+      staffAcknowledgedBy: staff.name,
+    }
+
+    setRoster((current) => current.map((item) => item.id === studentId
+      ? { ...item, certificateAcknowledged: true, certificateAcknowledgedAt: acknowledgedAt }
+      : item))
+    onCertificateStatusChange?.(student.registerNumber, nextStatus)
+  }
+
   const handleFacultyDistribute = (studentId: string) => {
-    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    setRoster((prev) =>
-      prev.map((s) =>
-        s.id === studentId
-          ? {
-              ...s,
-              degreeDistributed: true,
-              degreeDistributedAt: nowTime,
-              photoSessionCompleted: false, // Proceed to next milestone: photo session
-            }
-          : s,
-      ),
-    )
+    updateCertificateIssuance(studentId, true)
     const st = assignedStudents.find((s) => s.id === studentId)
     setFacultySuccessToast(
       `Degree Certificate successfully handed over to ${st?.name || 'graduate'} (Seat ${st?.row}-${st?.seat})! Student can proceed to Photo Session.`,
@@ -300,6 +368,7 @@ export function StaffPortalPage({
   }
 
   const resetStudentKit = (studentId: string) => {
+    const resetStudent = roster.find((student) => student.id === studentId)
     setRoster((prev) =>
       prev.map((s) =>
         s.id === studentId
@@ -321,6 +390,10 @@ export function StaffPortalPage({
               gownReturnTime: undefined,
               degreeDistributed: false,
               degreeDistributedAt: undefined,
+              certificateReceived: false,
+              certificateReceivedAt: undefined,
+              certificateAcknowledged: false,
+              certificateAcknowledgedAt: undefined,
               breakfastTokenRedeemed: false,
               breakfastTime: undefined,
               lunchTokenRedeemed: false,
@@ -335,6 +408,7 @@ export function StaffPortalPage({
           : s
       )
     )
+    if (resetStudent) onCertificateStatusChange?.(resetStudent.registerNumber, { issued: false, received: false })
   }
 
   const handleAuditoriumAdmission = (studentId: string) => {
@@ -729,8 +803,14 @@ export function StaffPortalPage({
                 <div className="certificate-handover-section">
                   <div className="checklist-kicker">
                     <h4>Degree Certificate Handover</h4>
-                    <span className={`overall-status-pill ${selectedStudent.degreeDistributed ? 'success' : 'pending'}`}>
-                      {selectedStudent.degreeDistributed ? 'Handover Complete' : 'Pending Handover'}
+                    <span className={`overall-status-pill ${selectedStudent.certificateAcknowledged ? 'success' : selectedStudent.degreeDistributed ? 'info' : 'pending'}`}>
+                      {selectedStudent.certificateAcknowledged
+                        ? 'Handover Completed'
+                        : selectedStudent.certificateReceived
+                          ? 'Student Confirmed · Acknowledge Required'
+                        : selectedStudent.degreeDistributed
+                          ? 'Awaiting Student Receipt'
+                          : 'Pending Staff Issuance'}
                     </span>
                   </div>
                   <div className={`staff-kit-card certificate-handover-card ${selectedStudent.degreeDistributed ? 'issued' : 'pending'}`}>
@@ -740,26 +820,42 @@ export function StaffPortalPage({
                     <div className="kit-card-content">
                       <div className="kit-card-top">
                         <strong>Degree Certificate</strong>
-                        <span className={`kit-pill ${selectedStudent.degreeDistributed ? 'success' : 'pending'}`}>
-                          {selectedStudent.degreeDistributed
-                            ? `Handed Over ${selectedStudent.degreeDistributedAt || ''}`
-                            : 'Awaiting Handover'}
+                        <span className={`kit-pill ${selectedStudent.certificateAcknowledged ? 'success' : selectedStudent.degreeDistributed ? 'info' : 'pending'}`}>
+                          {selectedStudent.certificateAcknowledged
+                            ? `Staff Acknowledged ${selectedStudent.certificateAcknowledgedAt || ''}`
+                            : selectedStudent.certificateReceived
+                              ? `Student Confirmed ${selectedStudent.certificateReceivedAt || ''}`
+                            : selectedStudent.degreeDistributed
+                              ? `Certificate Issued ${selectedStudent.degreeDistributedAt || ''}`
+                              : 'Awaiting Staff Issuance'}
                         </span>
                       </div>
-                      <p>Confirm only after the degree certificate is handed directly to the selected graduate.</p>
+                      <p>
+                        {selectedStudent.certificateAcknowledged
+                          ? 'The student confirmation has been acknowledged. Certificate handover is complete.'
+                          : selectedStudent.certificateReceived
+                            ? 'The student confirmed receipt in the student portal. Please acknowledge the confirmation.'
+                          : selectedStudent.degreeDistributed
+                            ? 'Certificate issuance recorded. Waiting for the graduate to confirm receipt.'
+                            : 'Mark issued only after the certificate is handed directly to the selected graduate.'}
+                      </p>
                     </div>
                     <button
                       type="button"
-                      className={`btn-toggle-step ${selectedStudent.degreeDistributed ? 'done' : ''}`}
-                      onClick={() => updateTimedStep(
-                        selectedStudent.id,
-                        'degreeDistributed',
-                        !selectedStudent.degreeDistributed,
-                        'degreeDistributedAt',
-                      )}
+                      className={`btn-toggle-step ${selectedStudent.certificateAcknowledged ? 'done' : ''}`}
+                      disabled={Boolean(selectedStudent.certificateAcknowledged)}
+                      onClick={() => selectedStudent.certificateReceived
+                        ? acknowledgeStudentCertificateConfirmation(selectedStudent.id)
+                        : updateCertificateIssuance(selectedStudent.id, !selectedStudent.degreeDistributed)}
                     >
-                      <Icon name={selectedStudent.degreeDistributed ? 'x' : 'check'} size={14} />
-                      {selectedStudent.degreeDistributed ? 'Mark Pending' : 'Confirm Handover'}
+                      <Icon name={selectedStudent.certificateAcknowledged || selectedStudent.certificateReceived ? 'check' : selectedStudent.degreeDistributed ? 'x' : 'award'} size={14} />
+                      {selectedStudent.certificateAcknowledged
+                        ? 'Student Confirmation Acknowledged'
+                        : selectedStudent.certificateReceived
+                          ? 'Acknowledge Student Confirmation'
+                        : selectedStudent.degreeDistributed
+                          ? 'Mark Issuance Pending'
+                          : 'Mark Certificate Issued'}
                     </button>
                   </div>
                 </div>

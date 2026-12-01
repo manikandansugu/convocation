@@ -40,6 +40,7 @@ interface SeatingLayoutProps {
 
 type GateId = '1' | '2'
 type TierFilter = 'ground' | 'balcony' | 'all'
+type VenueView = 'main' | 'mini1' | 'mini2'
 
 interface SeatPosition {
   row: string
@@ -126,6 +127,7 @@ export function SeatingLayout({
   const initialTier: TierFilter = selectedRowConfig?.tier === 'balcony' ? 'balcony' : 'ground'
 
   const [tierFilter, setTierFilter] = useState<TierFilter>(initialTier)
+  const [venueView, setVenueView] = useState<VenueView>('main')
   const [gateId, setGateId] = useState<GateId>('1')
   const [searchQuery, setSearchQuery] = useState('')
   const [zoomLevel, setZoomLevel] = useState(1)
@@ -452,7 +454,7 @@ export function SeatingLayout({
         </aside>
       )}
 
-      <section className="panel seat-finder-card">
+      <section className={`panel seat-finder-card ${venueView !== 'main' ? 'mini-hall-selected' : ''}`}>
         <div className="seat-finder-heading">
           <div>
             <p className="eyebrow">DR. T. P. GANESAN AUDITORIUM</p>
@@ -475,37 +477,55 @@ export function SeatingLayout({
         {/* Toolbar: Tiers, Zoom, Search */}
         <div className="seating-toolbar">
           {/* Tier Filter Tabs */}
-          <div className="seating-tier-tabs" role="tablist" aria-label="Auditorium Tier Selection">
+          <div className="seating-tier-tabs" role="tablist" aria-label="Auditorium and mini hall selection">
             <button
               type="button"
               role="tab"
-              aria-selected={tierFilter === 'ground'}
-              className={tierFilter === 'ground' ? 'active' : ''}
-              onClick={() => setTierFilter('ground')}
+              aria-selected={venueView === 'main' && tierFilter === 'ground'}
+              className={venueView === 'main' && tierFilter === 'ground' ? 'active' : ''}
+              onClick={() => { setVenueView('main'); setTierFilter('ground') }}
             >
               Ground Floor (Rows A–Z · 1,399 Seats)
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={tierFilter === 'balcony'}
-              className={tierFilter === 'balcony' ? 'active' : ''}
-              onClick={() => setTierFilter('balcony')}
+              aria-selected={venueView === 'main' && tierFilter === 'balcony'}
+              className={venueView === 'main' && tierFilter === 'balcony' ? 'active' : ''}
+              onClick={() => { setVenueView('main'); setTierFilter('balcony') }}
             >
               Balcony Tier (Rows AA–ZZ · 1,453 Seats)
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={tierFilter === 'all'}
-              className={tierFilter === 'all' ? 'active' : ''}
-              onClick={() => setTierFilter('all')}
+              aria-selected={venueView === 'main' && tierFilter === 'all'}
+              className={venueView === 'main' && tierFilter === 'all' ? 'active' : ''}
+              onClick={() => { setVenueView('main'); setTierFilter('all') }}
             >
               Entire Auditorium (52 Rows · 2,852 Seats)
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={venueView === 'mini1'}
+              className={venueView === 'mini1' ? 'active mini-hall-tab' : 'mini-hall-tab'}
+              onClick={() => { setVenueView('mini1'); setHoveredTooltip(null) }}
+            >
+              Mini Hall 1
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={venueView === 'mini2'}
+              className={venueView === 'mini2' ? 'active mini-hall-tab' : 'mini-hall-tab'}
+              onClick={() => { setVenueView('mini2'); setHoveredTooltip(null) }}
+            >
+              Mini Hall 2
+            </button>
           </div>
 
-          <div className="seating-toolbar-actions">
+          {venueView === 'main' && <div className="seating-toolbar-actions">
             <form onSubmit={handleSearchSubmit} className="seating-seat-search">
               <input
                 type="text"
@@ -547,8 +567,42 @@ export function SeatingLayout({
                 <Icon name={isMaximized ? 'minimize' : 'maximize'} size={15} />
               </button>
             </div>
-          </div>
+          </div>}
         </div>
+
+        {venueView !== 'main' && (
+          <section className={`mini-hall-layout ${venueView}`} aria-label={venueView === 'mini1' ? 'Mini Hall 1 layout' : 'Mini Hall 2 layout'}>
+            <header>
+              <div>
+                <p className="eyebrow">INSIDE DR. T. P. GANESAN AUDITORIUM</p>
+                <h3>{venueView === 'mini1' ? 'Mini Hall 1' : 'Mini Hall 2'}</h3>
+                <span>
+                  {venueView === 'mini1'
+                    ? 'MCA Online · MBA Distance · MCA Distance'
+                    : 'BBA Online · BCA Online'}
+                </span>
+              </div>
+              <b><Icon name="camera" size={15} /> Official Photo Session Hall</b>
+            </header>
+            <div className="mini-hall-stage">STAGE — {venueView === 'mini1' ? 'MINI HALL 1' : 'MINI HALL 2'}</div>
+            <div className="mini-hall-seating-zone" aria-label="Indicative mini hall seating area">
+              {Array.from({ length: 6 }, (_, rowIndex) => (
+                <div className="mini-hall-seat-row" key={rowIndex}>
+                  <b>{String.fromCharCode(65 + rowIndex)}</b>
+                  <span>
+                    {Array.from({ length: 8 }, (_, seatIndex) => <i key={seatIndex} aria-hidden="true" />)}
+                  </span>
+                  <b>{String.fromCharCode(65 + rowIndex)}</b>
+                </div>
+              ))}
+            </div>
+            <footer>
+              <span><Icon name="logout" size={14} /> Entrance / Exit</span>
+              <strong>Indicative seating and waiting zone</strong>
+              <span><Icon name="logout" size={14} /> Entrance / Exit</span>
+            </footer>
+          </section>
+        )}
 
         {/* Mobile Horizontal Scroll Hint */}
         <div className="seating-mobile-scroll-hint" aria-hidden="true">

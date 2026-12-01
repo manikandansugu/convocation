@@ -76,6 +76,10 @@ export interface StudentRosterRecord {
   auditoriumEntryTime?: string
   degreeDistributed?: boolean
   degreeDistributedAt?: string
+  certificateReceived?: boolean
+  certificateReceivedAt?: string
+  certificateAcknowledged?: boolean
+  certificateAcknowledgedAt?: string
   photoSessionCompleted?: boolean
   photoSessionAt?: string
   lunchTokenIssued?: boolean

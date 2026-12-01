@@ -43,10 +43,6 @@ export function StudentInformationPage({ student = STUDENT, onContinue }: Studen
         <div className="student-information-overview">
           <div className="student-information-column academic-column">
             <div className="student-information-field">
-              <span className="student-information-icon"><Icon name="bank" size={18}/></span>
-              <div><span>Department</span><strong>{student.department}</strong></div>
-            </div>
-            <div className="student-information-field">
               <span className="student-information-icon"><Icon name="cap" size={18}/></span>
               <div><span>Degree</span><strong>{student.degree}</strong></div>
             </div>

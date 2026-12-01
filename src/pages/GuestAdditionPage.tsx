@@ -9,9 +9,11 @@ interface GuestAdditionPageProps {
   initialGuests: Guest[]
   onBack: () => void
   onContinue: (guests: Guest[]) => void
+  studentRegisterNumber?: string
 }
 
-export function GuestAdditionPage({ initialGuests, onBack, onContinue }: GuestAdditionPageProps) {
+export function GuestAdditionPage({ initialGuests, onBack, onContinue, studentRegisterNumber = 'current-student' }: GuestAdditionPageProps) {
+  const disclaimerStorageKey = `convocation-guest-disclaimer-${studentRegisterNumber}`
   const [guests, setGuests] = useState<Guest[]>(() => {
     if (initialGuests && initialGuests.length > 0) {
       return initialGuests.slice(0, MAX_GUESTS)
@@ -20,7 +22,18 @@ export function GuestAdditionPage({ initialGuests, onBack, onContinue }: GuestAd
   })
   const [documentPreviews, setDocumentPreviews] = useState<Record<number, { front?: string; back?: string }>>({})
   const [extractingGuest, setExtractingGuest] = useState<number | null>(null)
+  const [disclaimerAccepted, setDisclaimerAccepted] = useState(() => window.localStorage.getItem(disclaimerStorageKey) === 'true')
   const extractionTimers = useRef<Record<number, number>>({})
+
+  const updateDisclaimerAcceptance = (accepted: boolean) => {
+    setDisclaimerAccepted(accepted)
+    window.localStorage.setItem(disclaimerStorageKey, String(accepted))
+    if (accepted) {
+      window.localStorage.setItem(`${disclaimerStorageKey}-accepted-at`, new Date().toISOString())
+    } else {
+      window.localStorage.removeItem(`${disclaimerStorageKey}-accepted-at`)
+    }
+  }
 
   const updateGuest = (index: number, field: keyof Guest, value: string) => {
     setGuests((current) =>
@@ -69,7 +82,7 @@ export function GuestAdditionPage({ initialGuests, onBack, onContinue }: GuestAd
     <div className="page prototype-page guest-addition-page">
       <div className="five-step-progress"><span className="done"><Icon name="check" size={13}/></span><i className="done"/><span className="done"><Icon name="check" size={13}/></span><i className="done"/><span className="done"><Icon name="check" size={13}/></span><i className="done"/><span className="active">4</span><i/><span>5</span></div>
 
-      <form className="panel guest-addition-card" onSubmit={(event) => { event.preventDefault(); onContinue(guests) }}>
+      <form className="panel guest-addition-card" onSubmit={(event) => { event.preventDefault(); if (disclaimerAccepted) onContinue(guests) }}>
         <header><div><p className="eyebrow">GUEST INFORMATION</p><h2>Who is joining you?</h2></div></header>
         <div className="guest-payment-note"><Icon name="check" size={17}/><div><strong>Payment completed — ₹{REGISTRATION_AMOUNT.toLocaleString('en-IN')}</strong><span>One guest pass is included in your registration. No additional payment is required.</span></div></div>
         {guests.length === 0 ? <div className="empty-guest-state"><Icon name="user" size={32}/><strong>No guests added</strong><span>You can continue and generate only your student pass.</span></div> :
@@ -109,7 +122,26 @@ export function GuestAdditionPage({ initialGuests, onBack, onContinue }: GuestAd
             </section>)}
           </div>
         }
-        <div className="screen-actions"><button type="button" className="secondary-button" onClick={onBack}>Back</button><button className="flow-primary" type="submit">Generate Passes <Icon name="arrow" size={18}/></button></div>
+        <section className={`guest-disclaimer ${disclaimerAccepted ? 'accepted' : ''}`}>
+          <div className="guest-disclaimer-heading">
+            <span><Icon name="shield" size={18}/></span>
+            <div>
+              <strong>Guest Accommodation and Refreshments Disclaimer</strong>
+              <p>The university will not provide accommodation, food, or refreshments for accompanying guests.</p>
+            </div>
+          </div>
+          <label>
+            <input
+              type="checkbox"
+              checked={disclaimerAccepted}
+              onChange={(event) => updateDisclaimerAcceptance(event.target.checked)}
+              required
+            />
+            <span>I acknowledge that I must arrange and bear the cost of accommodation, food, and refreshments for my accompanying guest.</span>
+          </label>
+          <small>This acknowledgement is mandatory before a guest pass can be generated.</small>
+        </section>
+        <div className="screen-actions"><button type="button" className="secondary-button" onClick={onBack}>Back</button><button className="flow-primary" type="submit" disabled={!disclaimerAccepted}>Generate Passes <Icon name="arrow" size={18}/></button></div>
       </form>
     </div>
   )

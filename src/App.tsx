@@ -23,11 +23,20 @@ import { DEFAULT_FACULTY } from './config/faculty'
 import type { FacultyMember } from './types/faculty'
 import { INITIAL_NOTIFICATIONS, type ConvocationNotification } from './types/notifications'
 import { INITIAL_QUERIES, type StudentQuery } from './types/queries'
+import type { CertificateStatus, CertificateStatusMap } from './types/certificate'
 import './App.css'
 
 const DEFAULT_GUESTS: Guest[] = [
   { name: '', relationship: '', aadhaarNumber: '' },
 ]
+
+const readCertificateStatuses = (): CertificateStatusMap => {
+  try {
+    return JSON.parse(window.localStorage.getItem('convocation-certificate-statuses') || '{}') as CertificateStatusMap
+  } catch {
+    return {}
+  }
+}
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
@@ -46,6 +55,15 @@ function App() {
   const [notifications, setNotifications] = useState<ConvocationNotification[]>(INITIAL_NOTIFICATIONS)
   const [queries, setQueries] = useState<StudentQuery[]>(INITIAL_QUERIES)
   const [queryFormOpen, setQueryFormOpen] = useState(false)
+  const [certificateStatuses, setCertificateStatuses] = useState<CertificateStatusMap>(readCertificateStatuses)
+
+  const updateCertificateStatus = (registerNumber: string, status: CertificateStatus) => {
+    setCertificateStatuses((current) => {
+      const updated = { ...current, [registerNumber]: status }
+      window.localStorage.setItem('convocation-certificate-statuses', JSON.stringify(updated))
+      return updated
+    })
+  }
 
   const navigateTo = (page: PageId) => {
     setActivePage(!guestEnabled && page === 'Guest Addition' ? 'Convocation Pass' : page)
@@ -113,7 +131,28 @@ function App() {
       )
     }
     if (activePage === 'Graduation Kit Status') {
-      return <KitDetailsPage student={studentInfo} photoUrl={capturedPhotoUrl} guestEnabled={guestEnabled} />
+      const certificateStatus = certificateStatuses[studentInfo.registerNumber] || { issued: false, received: false }
+      return (
+        <KitDetailsPage
+          student={studentInfo}
+          photoUrl={capturedPhotoUrl}
+          guestEnabled={guestEnabled}
+          certificateStatus={certificateStatus}
+          onConfirmCertificateReceipt={() => {
+            if (!certificateStatus.issued || certificateStatus.received) return
+            const receivedAt = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+            updateCertificateStatus(studentInfo.registerNumber, {
+              ...certificateStatus,
+              received: true,
+              receivedAt,
+              receivedBy: studentInfo.name,
+              staffAcknowledged: false,
+              staffAcknowledgedAt: undefined,
+              staffAcknowledgedBy: undefined,
+            })
+          }}
+        />
+      )
     }
     if (activePage === 'Photo Gallery') {
       return <PhotoGalleryPage />
@@ -136,7 +175,7 @@ function App() {
       return <PaymentPage onBack={() => navigateTo('ID Verification')} onSuccess={() => navigateTo(guestEnabled ? 'Guest Addition' : 'Convocation Pass')} />
     }
     if (activePage === 'Guest Addition') {
-      return <GuestAdditionPage initialGuests={guests} onBack={() => navigateTo('Payment')} onContinue={(updatedGuests) => { setGuests(updatedGuests); navigateTo('Convocation Pass') }} />
+      return <GuestAdditionPage studentRegisterNumber={studentInfo.registerNumber} initialGuests={guests} onBack={() => navigateTo('Payment')} onContinue={(updatedGuests) => { setGuests(updatedGuests); navigateTo('Convocation Pass') }} />
     }
     return (
       <ConvocationPassPage
@@ -308,6 +347,8 @@ function App() {
         initialTab={staffInitialTab}
         guestEnabled={guestEnabled}
         onGuestEnabledChange={updateGuestAccess}
+        certificateStatuses={certificateStatuses}
+        onCertificateStatusChange={updateCertificateStatus}
         onLogout={logout}
       />
     )

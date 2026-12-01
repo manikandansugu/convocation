@@ -2,11 +2,14 @@ import { Icon, type IconName } from '../components/ui/Icon'
 import { REGISTRATION_ID, STUDENT } from '../config/student'
 import studentPhoto from '../assets/aadhithya-raj.jpg'
 import type { Student } from '../types/registration'
+import type { CertificateStatus } from '../types/certificate'
 
 interface KitDetailsPageProps {
   student?: Student
   photoUrl?: string
   guestEnabled?: boolean
+  certificateStatus?: CertificateStatus
+  onConfirmCertificateReceipt?: () => void
 }
 
 interface IssuedKitItem {
@@ -43,7 +46,13 @@ const ISSUED_KIT_ITEMS: IssuedKitItem[] = [
   },
 ]
 
-export function KitDetailsPage({ student = STUDENT, photoUrl, guestEnabled = true }: KitDetailsPageProps) {
+export function KitDetailsPage({
+  student = STUDENT,
+  photoUrl,
+  guestEnabled = true,
+  certificateStatus = { issued: false, received: false },
+  onConfirmCertificateReceipt,
+}: KitDetailsPageProps) {
   const [row = 'A', seat = '1'] = (student.seatNumber || 'A-1').split('-')
 
   return (
@@ -89,6 +98,37 @@ export function KitDetailsPage({ student = STUDENT, photoUrl, guestEnabled = tru
             </article>
           ))}
         </div>
+
+        <section className={`student-certificate-status ${certificateStatus.staffAcknowledged ? 'completed' : certificateStatus.received ? 'received' : certificateStatus.issued ? 'issued' : 'pending'}`}>
+          <div className="student-certificate-status-icon">
+            <Icon name={certificateStatus.staffAcknowledged ? 'check' : certificateStatus.received ? 'clock' : certificateStatus.issued ? 'award' : 'clock'} size={20} />
+          </div>
+          <div className="student-certificate-status-copy">
+            <div>
+              <h3>Degree Certificate Status</h3>
+              <span>{certificateStatus.staffAcknowledged ? 'Handover Completed' : certificateStatus.received ? 'Awaiting Staff Acknowledgement' : certificateStatus.issued ? 'Certificate Issued' : 'Pending Staff Issuance'}</span>
+            </div>
+            <p>
+              {certificateStatus.staffAcknowledged
+                ? `Receipt confirmation acknowledged by ${certificateStatus.staffAcknowledgedBy || 'assigned staff'}${certificateStatus.staffAcknowledgedAt ? ` on ${certificateStatus.staffAcknowledgedAt}` : ''}.`
+                : certificateStatus.received
+                  ? `You confirmed receipt${certificateStatus.receivedAt ? ` on ${certificateStatus.receivedAt}` : ''}. Your assigned staff member must now acknowledge your confirmation.`
+                : certificateStatus.issued
+                  ? `Issued by ${certificateStatus.issuedBy || 'assigned staff'}${certificateStatus.issuedAt ? ` on ${certificateStatus.issuedAt}` : ''}. Please confirm that you received it.`
+                  : 'Your assigned staff member must mark the certificate as issued before you can confirm receipt.'}
+            </p>
+          </div>
+          <div className="student-certificate-confirmation">
+            <button
+              type="button"
+              onClick={onConfirmCertificateReceipt}
+              disabled={!certificateStatus.issued || certificateStatus.received}
+            >
+              <Icon name={certificateStatus.received ? 'check' : 'award'} size={15} />
+              {certificateStatus.received ? 'Student Confirmation Submitted' : 'I have received the certificate successfully'}
+            </button>
+          </div>
+        </section>
       </section>
     </div>
   )

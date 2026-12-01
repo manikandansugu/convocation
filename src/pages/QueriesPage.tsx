@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Icon } from '../components/ui/Icon'
 import type { StudentQuery } from '../types/queries'
 
@@ -25,10 +25,7 @@ export function QueriesPage({ queries, onSubmitQuery, onReplyQuery, showQueryFor
   const [replyAttachment, setReplyAttachment] = useState<File | null>(null)
   const [replyAttachmentInputKey, setReplyAttachmentInputKey] = useState(0)
   const queryCategories = guestEnabled ? QUERY_CATEGORIES : QUERY_CATEGORIES.filter((item) => item !== 'Guest Pass')
-
-  useEffect(() => {
-    if (!guestEnabled && category === 'Guest Pass') setCategory(QUERY_CATEGORIES[0])
-  }, [category, guestEnabled])
+  const selectedCategory = !guestEnabled && category === 'Guest Pass' ? QUERY_CATEGORIES[0] : category
 
   const selectedQuery = queries.find((query) => query.id === selectedQueryId)
 
@@ -37,7 +34,7 @@ export function QueriesPage({ queries, onSubmitQuery, onReplyQuery, showQueryFor
     const timestamp = 'Just now'
     onSubmitQuery({
       id: `QRY-2026-${String(Date.now()).slice(-4)}`,
-      category,
+      category: selectedCategory,
       subject: subject.trim(),
       email: 'arun.menon@gmail.com',
       attachmentName: attachment?.name,
@@ -86,7 +83,7 @@ export function QueriesPage({ queries, onSubmitQuery, onReplyQuery, showQueryFor
             <span className="query-response-time"><Icon name="clock" size={14} /> Response within 1 working day</span>
           </div>
           <div className="query-form-grid">
-            <label><span>Query category</span><select value={category} onChange={(event) => setCategory(event.target.value)}>{queryCategories.map((item) => <option key={item}>{item}</option>)}</select></label>
+            <label><span>Query category</span><select value={selectedCategory} onChange={(event) => setCategory(event.target.value)}>{queryCategories.map((item) => <option key={item}>{item}</option>)}</select></label>
             <label>
               <span>Attach photo or file (optional)</span>
               <div className="query-attachment-input">
