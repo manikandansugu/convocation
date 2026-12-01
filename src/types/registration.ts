@@ -13,6 +13,7 @@ export interface Student {
   program?: string
   graduationYear: string
   email: string
+  personalEmail?: string
   mobile: string
   postalAddress: string
   communicationAddress: string
@@ -36,6 +37,7 @@ export interface COEStudent {
   department: string
   graduationYear: string
   email: string
+  personalEmail?: string
   mobile: string
   coeApproved: boolean
   attendanceMode: 'in_person' | 'in_absentia' | 'pending'

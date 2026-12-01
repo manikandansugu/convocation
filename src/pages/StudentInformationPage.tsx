@@ -61,8 +61,17 @@ export function StudentInformationPage({ student = STUDENT, onContinue }: Studen
               <span className="student-information-icon"><Icon name="mail" size={18}/></span>
               <div>
                 <span>Email Address</span>
-                <strong className="student-information-link">{student.email}</strong>
-                <small>DODE registration confirmation sent here.</small>
+                <div className="student-information-email-list">
+                  <span>
+                    <small>Institutional email</small>
+                    <strong className="student-information-link">{student.email}</strong>
+                  </span>
+                  <span>
+                    <small>Personal email</small>
+                    <strong className="student-information-link">{student.personalEmail || student.email}</strong>
+                  </span>
+                </div>
+                <small>DODE registration confirmation is sent to both email addresses.</small>
               </div>
             </div>
             <div className="student-information-field student-phone-field">

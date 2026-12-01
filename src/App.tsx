@@ -329,6 +329,7 @@ function App() {
               program: payload.student!.program,
               department: payload.student!.department,
               email: payload.student!.email,
+              personalEmail: payload.student!.personalEmail,
               mobile: payload.student!.mobile,
             }))
             setActivePage('Instructions')
