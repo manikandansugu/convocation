@@ -70,8 +70,9 @@ const readCertificateStatuses = (): CertificateStatusMap => {
 }
 
 const startFaceVerificationRedirect = () => {
-  const random1 = Math.floor(Math.random() * 9) + 1
-  const random2 = Math.floor(Math.random() * 9) + 1
+  // A verification attempt needs fresh transaction values, including retries.
+  const random1 = window.crypto.randomUUID()
+  const random2 = window.crypto.randomUUID()
   window.location.assign(
     `https://demoidv-authserver.dev-quantum.necdp.com/realms/cb907b11-7d45-474b-ac68-a3c863012582/protocol/openid-connect/auth?client_id=srmtent-auth&redirect_uri=https://manikandansugu.github.io/convocation/face-verification-result&response_type=code&scope=openid%20profile%20idv_auth&state=ikEoOmGEbj2M%7CcorrelationId%3D6615778M${random1}&nonce=SlN9PinFFRVV6Lp2PLsw2a3v2yJVzM${random2}M&login_hint=externalRefId=stutstmed5`,
   )

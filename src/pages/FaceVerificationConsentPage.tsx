@@ -8,7 +8,6 @@ interface FaceVerificationConsentPageProps {
 
 export function FaceVerificationConsentPage({ onAgree, onBack }: FaceVerificationConsentPageProps) {
   const [consented, setConsented] = useState(false)
-  const [redirecting, setRedirecting] = useState(false)
 
   return (
     <div className="page prototype-page face-consent-page">
@@ -34,23 +33,21 @@ export function FaceVerificationConsentPage({ onAgree, onBack }: FaceVerificatio
           <h3>What data is involved</h3>
           <p>Your live face image, your photo on record, and the verification result.</p>
         </div>
-        <form onSubmit={(event) => {
-          event.preventDefault()
-          if (!consented || redirecting) return
-          setRedirecting(true)
-          onAgree()
-        }}>
+        <div>
           <label className="face-consent-checkbox">
-            <input type="checkbox" checked={consented} required disabled={redirecting} onChange={(event) => setConsented(event.target.checked)} />
+            <input type="checkbox" checked={consented} required onChange={(event) => setConsented(event.target.checked)} />
             <span>I have read the above and I consent to the capture and verification of my face for convocation registration.</span>
           </label>
           <div className="face-consent-actions">
-            <button type="button" className="secondary-button" onClick={onBack} disabled={redirecting}>Back</button>
-            <button type="submit" className="flow-primary" disabled={!consented || redirecting}>
-              {redirecting ? 'Opening Camera…' : 'Agree & Continue Camera'} <Icon name="arrow" size={18} />
+            <button type="button" className="secondary-button" onClick={onBack}>Back</button>
+            <button type="button" className="flow-primary" disabled={!consented} onClick={() => {
+              if (!consented) return
+              onAgree()
+            }}>
+              Agree &amp; Continue Camera <Icon name="arrow" size={18} />
             </button>
           </div>
-        </form>
+        </div>
       </section>
     </div>
   )
