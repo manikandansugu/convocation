@@ -43,7 +43,6 @@ export const navigationItems: NavigationItem[] = [
   { label: 'Notifications', icon: 'bell' },
   { label: 'Student Information', icon: 'user' },
   { label: 'Graduation Kit Status', icon: 'tag' },
-  { label: 'ID Verification', icon: 'camera' },
   { label: 'Payment', icon: 'wallet' },
   { label: 'Guest Addition', icon: 'user' },
   { label: 'Convocation Pass', icon: 'ticket' },
