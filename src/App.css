@@ -1174,6 +1174,26 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
 .standalone-actions { max-width: 1000px; }
 .standalone-actions .secondary-button { min-width: 100px; padding: 0 16px; }
 .identity-back-action { justify-content: flex-start; }
+.face-consent-page { max-width: 1080px; }
+.face-consent-card { max-width: 850px; margin: 0 auto; padding: clamp(22px, 4vw, 38px); color: #536174; font-size: 14px; line-height: 1.65; }
+.face-consent-heading { display: flex; align-items: center; gap: 15px; margin-bottom: 22px; }
+.face-consent-icon { width: 56px; height: 56px; flex-shrink: 0; display: grid; place-items: center; border-radius: 14px; background: #edf4ff; color: #1769e8; }
+.face-consent-heading .eyebrow { margin: 0 0 4px; }
+.face-consent-heading h2 { margin: 0; color: #172033; font: 750 20px var(--display); }
+.face-consent-section { margin-top: 22px; }
+.face-consent-section h3 { margin: 0 0 6px; color: #172033; font-size: 16px; }
+.face-consent-section p { margin: 0; }
+.face-consent-section ul { margin: 0; padding-left: 22px; }
+.face-consent-section li + li { margin-top: 7px; }
+.face-consent-checkbox { display: flex; align-items: flex-start; gap: 12px; margin-top: 28px; padding: 18px; border: 1px solid #c9ddfa; border-radius: 12px; color: #263c59; background: #f4f8ff; cursor: pointer; }
+.face-consent-checkbox input { width: 20px; height: 20px; flex-shrink: 0; margin: 2px 0 0; accent-color: #1769e8; }
+.face-consent-actions { margin-top: 26px; display: flex; justify-content: space-between; gap: 12px; }
+.face-consent-actions button { min-height: 48px; padding: 12px 20px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+@media (max-width: 520px) {
+  .face-consent-actions { flex-direction: column-reverse; }
+  .face-consent-actions button { width: 100%; }
+  .face-consent-heading h2 { font-size: 18px; }
+}
 
 /* Third-party face verification callback result */
 .face-result-page { max-width: 1080px; }

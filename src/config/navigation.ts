@@ -11,6 +11,7 @@ export type PageId =
   | 'Graduation Kit Status'
   | 'ID Verification'
   | 'Face Verification Result'
+  | 'Face Verification Consent'
   | 'Payment'
   | 'Guest Addition'
   | 'Convocation Pass'
@@ -32,6 +33,7 @@ export const pageRoutes: Record<PageId, string> = {
   'Graduation Kit Status': '/graduation-kit-status',
   'ID Verification': '/identity-verification',
   'Face Verification Result': '/face-verification-result',
+  'Face Verification Consent': '/face-verification-consent',
   Payment: '/payment',
   'Guest Addition': '/guest-addition',
   'Convocation Pass': '/convocation-pass',

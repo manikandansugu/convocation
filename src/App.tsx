@@ -7,6 +7,7 @@ import { ConvocationPassPage } from './pages/ConvocationPassPage'
 import { GuestAdditionPage } from './pages/GuestAdditionPage'
 import { IdentityVerificationPage } from './pages/IdentityVerificationPage'
 import { FaceVerificationResultPage, type FaceVerificationResult } from './pages/FaceVerificationResultPage'
+import { FaceVerificationConsentPage } from './pages/FaceVerificationConsentPage'
 import { InstructionsPage } from './pages/InstructionsPage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { QueriesPage } from './pages/QueriesPage'
@@ -136,11 +137,16 @@ function App() {
       message: 'Your live photo was successfully matched with the registered student photograph.',
       matchScore: 98.7,
     })
-    // navigateTo('Face Verification Result')
-    startFaceVerificationRedirect()
+    navigateTo('Face Verification Consent')
   }
 
   const renderPage = () => {
+    if (activePage === 'Face Verification Consent') {
+      return <FaceVerificationConsentPage
+        onBack={() => navigateTo('Student Information')}
+        onAgree={startFaceVerificationRedirect}
+      />
+    }
     if (activePage === 'Instructions') {
       return <InstructionsPage guestEnabled={guestEnabled} onStartRegistration={() => navigateTo('Student Information')} />
     }
@@ -354,6 +360,13 @@ function App() {
           eyebrow: 'CAMPUS TRUST · CONVOCATION 2026',
           icon: 'user',
           status: { label: `Step 1 of ${guestEnabled ? 5 : 4}`, tone: 'neutral' },
+        }
+      case 'Face Verification Consent':
+        return {
+          title: 'Consent for Face Verification',
+          subtitle: 'Review how your face will be verified and provide your consent to continue.',
+          eyebrow: 'CONVOCATION REGISTRATION',
+          icon: 'shield',
         }
       case 'Graduation Kit Status':
         return {
