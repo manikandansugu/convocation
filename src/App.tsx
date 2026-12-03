@@ -32,6 +32,25 @@ const DEFAULT_GUESTS: Guest[] = [
   { name: '', relationship: '', aadhaarNumber: '' },
 ]
 
+interface PortalSession {
+  role: UserRole
+  student: Student
+  staff: StaffMember
+  faculty: FacultyMember
+  photoUrl: string
+}
+
+const SESSION_KEY = 'convocation-portal-session'
+const readPortalSession = (): PortalSession | null => {
+  try {
+    const session = JSON.parse(window.sessionStorage.getItem(SESSION_KEY) || 'null') as PortalSession | null
+    return session && (session.role === 'student' || session.role === 'staff')
+      && session.student?.registerNumber && session.staff?.employeeId && session.faculty?.id ? session : null
+  } catch {
+    return null
+  }
+}
+
 const readVerificationResult = (search = window.location.search): FaceVerificationResult => {
   const params = new URLSearchParams(search)
   return {
@@ -53,20 +72,21 @@ const startFaceVerificationRedirect = () => {
   const random1 = Math.floor(Math.random() * 9) + 1
   const random2 = Math.floor(Math.random() * 9) + 1
   window.location.assign(
-    `https://demoidv-authserver.dev-quantum.necdp.com/realms/cb907b11-7d45-474b-ac68-a3c863012582/protocol/openid-connect/auth?client_id=srmtent-auth&redirect_uri=http://localhost:5173/convocation/face-verification-result&response_type=code&scope=openid%20profile%20idv_auth&state=ikEoOmGEbj2M%7CcorrelationId%3D6615778M${random1}&nonce=SlN9PinFFRVV6Lp2PLsw2a3v2yJVzM${random2}M&login_hint=externalRefId=stutstmed5`,
+    `https://demoidv-authserver.dev-quantum.necdp.com/realms/cb907b11-7d45-474b-ac68-a3c863012582/protocol/openid-connect/auth?client_id=srmtent-auth&redirect_uri=https://manikandansugu.github.io/convocation/face-verification-result&response_type=code&scope=openid%20profile%20idv_auth&state=ikEoOmGEbj2M%7CcorrelationId%3D6615778M${random1}&nonce=SlN9PinFFRVV6Lp2PLsw2a3v2yJVzM${random2}M&login_hint=externalRefId=stutstmed5`,
   )
 }
 
 function App() {
   const location = useLocation()
   const navigate = useNavigate()
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [userRole, setUserRole] = useState<UserRole>('student')
-  const [studentInfo, setStudentInfo] = useState<Student>(STUDENT)
-  const [currentFaculty, setCurrentFaculty] = useState<FacultyMember>(DEFAULT_FACULTY)
-  const [currentStaff, setCurrentStaff] = useState<StaffMember>(DEFAULT_STAFF)
+  const [savedSession] = useState(readPortalSession)
+  const [isAuthenticated, setIsAuthenticated] = useState(Boolean(savedSession))
+  const [userRole, setUserRole] = useState<UserRole>(savedSession?.role || 'student')
+  const [studentInfo, setStudentInfo] = useState<Student>(savedSession?.student || STUDENT)
+  const [currentFaculty, setCurrentFaculty] = useState<FacultyMember>(savedSession?.faculty || DEFAULT_FACULTY)
+  const [currentStaff, setCurrentStaff] = useState<StaffMember>(savedSession?.staff || DEFAULT_STAFF)
   const [staffInitialTab, setStaffInitialTab] = useState<StaffTab>('instructions')
-  const [capturedPhotoUrl, setCapturedPhotoUrl] = useState<string>('')
+  const [capturedPhotoUrl, setCapturedPhotoUrl] = useState<string>(savedSession?.photoUrl || '')
   const [faceVerificationResult, setFaceVerificationResult] = useState<FaceVerificationResult>(() => readVerificationResult())
 
   const activePage = (Object.keys(pageRoutes) as PageId[]).find((page) => pageRoutes[page] === location.pathname) || 'Instructions'
@@ -81,6 +101,17 @@ function App() {
   const [queries, setQueries] = useState<StudentQuery[]>(INITIAL_QUERIES)
   const [queryFormOpen, setQueryFormOpen] = useState(false)
   const [certificateStatuses, setCertificateStatuses] = useState<CertificateStatusMap>(readCertificateStatuses)
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      window.sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+        role: userRole, student: studentInfo, staff: currentStaff,
+        faculty: currentFaculty, photoUrl: capturedPhotoUrl,
+      } satisfies PortalSession))
+    } else {
+      window.sessionStorage.removeItem(SESSION_KEY)
+    }
+  }, [isAuthenticated, userRole, studentInfo, currentStaff, currentFaculty, capturedPhotoUrl])
 
   const updateCertificateStatus = (registerNumber: string, status: CertificateStatus) => {
     setCertificateStatuses((current) => {
@@ -215,9 +246,19 @@ function App() {
           student={studentInfo}
           result={location.search ? readVerificationResult(location.search) : faceVerificationResult}
           photoUrl={capturedPhotoUrl}
-          onContinue={() => navigateTo('Payment')}
-          onRetry={() => navigateTo('ID Verification')}
+          onContinue={() => {
+            setIsAuthenticated(true)
+            setUserRole('student')
+            navigateTo('Payment')
+          }}
+          onRetry={() => {
+            setIsAuthenticated(true)
+            setUserRole('student')
+            navigateTo('ID Verification')
+          }}
           onRaiseQuery={() => {
+            setIsAuthenticated(true)
+            setUserRole('student')
             setQueryFormOpen(true)
             navigateTo('Queries & Support')
           }}
@@ -243,6 +284,7 @@ function App() {
   }
 
   const logout = () => {
+    window.sessionStorage.removeItem(SESSION_KEY)
     setIsAuthenticated(false)
     setUserRole('student')
     navigate('/login', { replace: true })

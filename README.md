@@ -64,8 +64,9 @@ Navigation uses React Router's `BrowserRouter` with the Vite base path
 `/convocation/staff/instructions`, `/convocation/staff/roster`,
 `/convocation/staff/counter`, and `/convocation/staff/seating`.
 Protected routes send visitors to `/convocation/login` and return them to the
-requested page after login. Authentication currently remains an in-memory demo
-session, so refreshing a protected page requires login again.
+requested page after login. The demo session is retained in session storage
+across refreshes and the external verification redirect in the same tab.
+Signing out clears it; backend authentication remains a separate integration.
 
 The result screen accepts `?status=failed` for the failure preview. The old
 `#/face-verification-result` link and `/stepper/success` callback redirect to the

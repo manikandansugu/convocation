@@ -32,14 +32,6 @@ export function FaceVerificationResultPage({
 
   return (
     <div className="page prototype-page face-result-page">
-      <div className="five-step-progress" aria-label="Registration progress">
-        <span className="done"><Icon name="check" size={16} /></span>
-        <i className="done" />
-        <span className={verified ? 'done' : 'active'}>{verified ? <Icon name="check" size={16} /> : 2}</span>
-        <i className={verified ? 'done' : ''} />
-        <span>3</span><i/><span>4</span><i/><span>5</span>
-      </div>
-
       <section className={`panel face-result-card ${verified ? 'success' : 'failed'}`}>
         <div className="face-result-status-icon">
           <Icon name={verified ? 'check' : 'x'} size={34} />
