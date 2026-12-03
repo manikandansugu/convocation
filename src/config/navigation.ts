@@ -10,6 +10,7 @@ export type PageId =
   | 'Student Information'
   | 'Graduation Kit Status'
   | 'ID Verification'
+  | 'Face Verification Result'
   | 'Payment'
   | 'Guest Addition'
   | 'Convocation Pass'
@@ -18,6 +19,23 @@ export type PageId =
 export interface NavigationItem {
   label: PageId
   icon: IconName
+}
+
+export const pageRoutes: Record<PageId, string> = {
+  Instructions: '/instructions',
+  Notifications: '/notifications',
+  'Queries & Support': '/queries',
+  Seating: '/seating',
+  'Seating Layout': '/seating',
+  Map: '/map',
+  'Student Information': '/student-information',
+  'Graduation Kit Status': '/graduation-kit-status',
+  'ID Verification': '/identity-verification',
+  'Face Verification Result': '/face-verification-result',
+  Payment: '/payment',
+  'Guest Addition': '/guest-addition',
+  'Convocation Pass': '/convocation-pass',
+  'Photo Gallery': '/photo-gallery',
 }
 
 export const navigationItems: NavigationItem[] = [

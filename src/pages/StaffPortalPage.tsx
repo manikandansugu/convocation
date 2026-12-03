@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import JSZip from 'jszip'
 import { Icon } from '../components/ui/Icon'
 import { DEFAULT_STAFF, INITIAL_ROSTER, type StaffMember, type StudentRosterRecord } from '../config/staff'
@@ -175,7 +176,12 @@ export function StaffPortalPage({
         : student
     })
   const initialStudentId = initialFacultyRoster[0]?.id || INITIAL_ROSTER[0].id
-  const [activeTab, setActiveTab] = useState<StaffTab>(initialTab)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const routeTab = location.pathname.split('/')[2]
+  const staffTabs: StaffTab[] = ['counter', 'tokens', 'auditorium-entry', 'seating', 'faculty-distribution', 'roster', 'instructions']
+  const activeTab = staffTabs.includes(routeTab as StaffTab) ? routeTab as StaffTab : initialTab
+  const setActiveTab = (tab: StaffTab) => navigate(`/staff/${tab}`)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)

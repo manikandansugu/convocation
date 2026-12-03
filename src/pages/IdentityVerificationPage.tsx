@@ -1,25 +1,20 @@
-import { useState } from 'react'
 import { Icon } from '../components/ui/Icon'
 import studentPhoto from '../assets/aadhithya-raj.jpg'
 
 interface IdentityVerificationPageProps {
   onBack: () => void
-  onContinue: () => void
+  onStartVerification: (photoUrl: string) => void
   onPhotoCaptured?: (photoUrl: string) => void
   onNavigateToQueries?: () => void
   photoUrl?: string
 }
 
-export function IdentityVerificationPage({ onBack, onContinue, onPhotoCaptured, onNavigateToQueries, photoUrl }: IdentityVerificationPageProps) {
-  const [captured, setCaptured] = useState(false)
+export function IdentityVerificationPage({ onBack, onStartVerification, onPhotoCaptured, onNavigateToQueries, photoUrl }: IdentityVerificationPageProps) {
   const activePhoto = photoUrl || studentPhoto
 
   const handleCapture = () => {
-    const nextState = !captured
-    setCaptured(nextState)
-    if (nextState) {
-      onPhotoCaptured?.(activePhoto)
-    }
+    onPhotoCaptured?.(activePhoto)
+    onStartVerification(activePhoto)
   }
 
   return (
@@ -38,7 +33,7 @@ export function IdentityVerificationPage({ onBack, onContinue, onPhotoCaptured, 
         <span>5</span>
       </div>
       <section className="panel identity-card">
-        <div className={"camera-preview " + (captured ? "captured" : "")}>
+        <div className="camera-preview">
           <div className="face-guide-wrap">
             <div className="face-guide">
               <img
@@ -46,17 +41,9 @@ export function IdentityVerificationPage({ onBack, onContinue, onPhotoCaptured, 
                 alt="Student face captured for identity verification"
               />
             </div>
-            {captured && (
-              <span className="capture-success-mark">
-                <Icon name="check" size={24} />
-              </span>
-            )}
           </div>
           <div className="camera-status">
-            <span className={captured ? "success" : ""} />
-            {captured
-              ? "Live photo captured & registered for Face Recognition"
-              : "Position your face inside the guide"}
+            <span /> Position your face inside the guide
           </div>
         </div>
         <div className="capture-instructions">
@@ -82,7 +69,7 @@ export function IdentityVerificationPage({ onBack, onContinue, onPhotoCaptured, 
           </ul>
           <button className="capture-button" onClick={handleCapture}>
             <Icon name="camera" size={18} />
-            {captured ? "Retake live photo" : "Capture live photo"}
+            Capture live photo &amp; verify
           </button>
           <div className="privacy-note">
             Secure facial recognition data is retained only for Graduation Day
@@ -104,16 +91,9 @@ export function IdentityVerificationPage({ onBack, onContinue, onPhotoCaptured, 
           Raise Query
         </button>
       </section>
-      <div className="standalone-actions">
+      <div className="standalone-actions identity-back-action">
         <button className="secondary-button" onClick={onBack}>
           Back
-        </button>
-        <button
-          className="flow-primary"
-          onClick={onContinue}
-          disabled={!captured}
-        >
-          Continue to payment <Icon name="arrow" size={18} />
         </button>
       </div>
     </div>

@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Header, type HeaderProps } from './components/layout/Header'
 import { Sidebar } from './components/layout/Sidebar'
-import type { PageId } from './config/navigation'
+import { pageRoutes, type PageId } from './config/navigation'
 import { ConvocationPassPage } from './pages/ConvocationPassPage'
 import { GuestAdditionPage } from './pages/GuestAdditionPage'
 import { IdentityVerificationPage } from './pages/IdentityVerificationPage'
+import { FaceVerificationResultPage, type FaceVerificationResult } from './pages/FaceVerificationResultPage'
 import { InstructionsPage } from './pages/InstructionsPage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { QueriesPage } from './pages/QueriesPage'
@@ -30,6 +32,15 @@ const DEFAULT_GUESTS: Guest[] = [
   { name: '', relationship: '', aadhaarNumber: '' },
 ]
 
+const readVerificationResult = (search = window.location.search): FaceVerificationResult => {
+  const params = new URLSearchParams(search)
+  return {
+    status: params.get('status') === 'failed' ? 'failed' : 'success',
+    referenceId: params.get('referenceId') || '',
+    processedAt: params.get('processedAt') || '',
+  }
+}
+
 const readCertificateStatuses = (): CertificateStatusMap => {
   try {
     return JSON.parse(window.localStorage.getItem('convocation-certificate-statuses') || '{}') as CertificateStatusMap
@@ -38,7 +49,17 @@ const readCertificateStatuses = (): CertificateStatusMap => {
   }
 }
 
+const startFaceVerificationRedirect = () => {
+  const random1 = Math.floor(Math.random() * 9) + 1
+  const random2 = Math.floor(Math.random() * 9) + 1
+  window.location.assign(
+    `https://demoidv-authserver.dev-quantum.necdp.com/realms/cb907b11-7d45-474b-ac68-a3c863012582/protocol/openid-connect/auth?client_id=srmtent-auth&redirect_uri=http://localhost:5173/convocation/face-verification-result&response_type=code&scope=openid%20profile%20idv_auth&state=ikEoOmGEbj2M%7CcorrelationId%3D6615778M${random1}&nonce=SlN9PinFFRVV6Lp2PLsw2a3v2yJVzM${random2}M&login_hint=externalRefId=stutstmed5`,
+  )
+}
+
 function App() {
+  const location = useLocation()
+  const navigate = useNavigate()
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [userRole, setUserRole] = useState<UserRole>('student')
   const [studentInfo, setStudentInfo] = useState<Student>(STUDENT)
@@ -46,8 +67,12 @@ function App() {
   const [currentStaff, setCurrentStaff] = useState<StaffMember>(DEFAULT_STAFF)
   const [staffInitialTab, setStaffInitialTab] = useState<StaffTab>('instructions')
   const [capturedPhotoUrl, setCapturedPhotoUrl] = useState<string>('')
+  const [faceVerificationResult, setFaceVerificationResult] = useState<FaceVerificationResult>(() => readVerificationResult())
 
-  const [activePage, setActivePage] = useState<PageId>('Instructions')
+  const activePage = (Object.keys(pageRoutes) as PageId[]).find((page) => pageRoutes[page] === location.pathname) || 'Instructions'
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [location.pathname])
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [guests, setGuests] = useState<Guest[]>(DEFAULT_GUESTS)
@@ -66,9 +91,22 @@ function App() {
   }
 
   const navigateTo = (page: PageId) => {
-    setActivePage(!guestEnabled && page === 'Guest Addition' ? 'Convocation Pass' : page)
+    navigate(pageRoutes[!guestEnabled && page === 'Guest Addition' ? 'Convocation Pass' : page])
     setSidebarOpen(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const showVerificationResultPreview = (photoUrl: string) => {
+    setCapturedPhotoUrl(photoUrl)
+    setFaceVerificationResult({
+      status: 'success',
+      referenceId: `FV-DEMO-${studentInfo.registerNumber}`,
+      processedAt: 'Just now',
+      message: 'Your live photo was successfully matched with the registered student photograph.',
+      matchScore: 98.7,
+    })
+    // navigateTo('Face Verification Result')
+    startFaceVerificationRedirect()
   }
 
   const renderPage = () => {
@@ -126,7 +164,7 @@ function App() {
       return (
         <StudentInformationPage
           student={studentInfo}
-          onContinue={() => navigateTo('ID Verification')}
+          onContinue={() => showVerificationResultPreview(studentInfo.photoUrl || '')}
         />
       )
     }
@@ -163,8 +201,23 @@ function App() {
           photoUrl={studentInfo.photoUrl}
           onPhotoCaptured={(url) => setCapturedPhotoUrl(url)}
           onBack={() => navigateTo('Student Information')}
-          onContinue={() => navigateTo('Payment')}
+          onStartVerification={showVerificationResultPreview}
           onNavigateToQueries={() => {
+            setQueryFormOpen(true)
+            navigateTo('Queries & Support')
+          }}
+        />
+      )
+    }
+    if (activePage === 'Face Verification Result') {
+      return (
+        <FaceVerificationResultPage
+          student={studentInfo}
+          result={location.search ? readVerificationResult(location.search) : faceVerificationResult}
+          photoUrl={capturedPhotoUrl}
+          onContinue={() => navigateTo('Payment')}
+          onRetry={() => navigateTo('ID Verification')}
+          onRaiseQuery={() => {
             setQueryFormOpen(true)
             navigateTo('Queries & Support')
           }}
@@ -192,7 +245,7 @@ function App() {
   const logout = () => {
     setIsAuthenticated(false)
     setUserRole('student')
-    setActivePage('Instructions')
+    navigate('/login', { replace: true })
     setStaffInitialTab('instructions')
     setSidebarOpen(false)
     setSidebarCollapsed(false)
@@ -201,7 +254,7 @@ function App() {
   const updateGuestAccess = (enabled: boolean) => {
     setGuestEnabled(enabled)
     window.localStorage.setItem('convocation-guest-enabled', String(enabled))
-    if (!enabled && activePage === 'Guest Addition') setActivePage('Convocation Pass')
+    if (!enabled && activePage === 'Guest Addition') navigateTo('Convocation Pass')
   }
 
   const unreadNotificationCount = notifications.filter((notification) => !notification.read).length
@@ -284,6 +337,18 @@ function App() {
           icon: 'camera',
           status: { label: `Step 2 of ${guestEnabled ? 5 : 4}`, tone: 'neutral' },
         }
+      case 'Face Verification Result':
+        return {
+          title: 'Face Verification Result',
+          subtitle: 'Review the identity-verification response returned by the secure face verification service.',
+          eyebrow: 'FACIAL RECOGNITION SERVICE',
+          icon: 'shield',
+          status: {
+            label: faceVerificationResult.status === 'success' ? 'Verification Successful' : 'Verification Failed',
+            icon: faceVerificationResult.status === 'success' ? 'check' : 'x',
+            tone: faceVerificationResult.status === 'success' ? 'success' : 'neutral',
+          },
+        }
       case 'Payment':
         return {
           title: 'Payment Gateway',
@@ -311,7 +376,15 @@ function App() {
     }
   })()
 
-  if (!isAuthenticated) {
+  if (location.pathname === '/stepper/success') return <Navigate to={`${pageRoutes['Face Verification Result']}${location.search}`} replace />
+  // Preserve links shared before clean URL routing was introduced.
+  if (location.hash.startsWith('#/face-verification-result')) return <Navigate to={location.hash.slice(1)} replace />
+  const publicResultRoute = location.pathname === pageRoutes['Face Verification Result']
+  if (!isAuthenticated && !publicResultRoute && location.pathname !== '/login') {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  }
+  if (location.pathname === '/login') {
+    if (isAuthenticated) return <Navigate to={userRole === 'staff' ? '/staff/instructions' : pageRoutes.Instructions} replace />
     return (
       <LoginPage
         onLogin={(role, payload) => {
@@ -332,15 +405,20 @@ function App() {
               personalEmail: payload.student!.personalEmail,
               mobile: payload.student!.mobile,
             }))
-            setActivePage('Instructions')
           }
           setIsAuthenticated(true)
+          const requestedPath = (location.state as { from?: string } | null)?.from
+          navigate(role === 'staff'
+            ? requestedPath?.startsWith('/staff/') ? requestedPath : `/staff/${payload?.initialTab || 'instructions'}`
+            : requestedPath && !requestedPath.startsWith('/staff') ? requestedPath : pageRoutes.Instructions,
+          { replace: true })
         }}
       />
     )
   }
 
   if (userRole === 'staff') {
+    if (!location.pathname.startsWith('/staff/')) return <Navigate to="/staff/instructions" replace />
     return (
       <StaffPortalPage
         staff={currentStaff}
@@ -353,6 +431,9 @@ function App() {
       />
     )
   }
+
+  if (location.pathname.startsWith('/staff/')) return <Navigate to={pageRoutes.Instructions} replace />
+  if (!guestEnabled && activePage === 'Guest Addition') return <Navigate to={pageRoutes['Convocation Pass']} replace />
 
   return (
     <div className="app-shell">
@@ -374,7 +455,10 @@ function App() {
           onOpenNavigation={() => setSidebarOpen(true)}
           {...pageHeaderDetails}
         />
-        {renderPage()}
+        <Routes>
+          {[...new Set(Object.values(pageRoutes))].map((path) => <Route key={path} path={path} element={renderPage()} />)}
+          <Route path="*" element={<Navigate to={pageRoutes.Instructions} replace />} />
+        </Routes>
       </main>
     </div>
   )

@@ -55,6 +55,29 @@ npm run lint
 npm run preview
 ```
 
+## Application routes
+
+Navigation uses React Router's `BrowserRouter` with the Vite base path
+(`/convocation/`). Student pages have clean URLs such as
+`/convocation/student-information`, `/convocation/payment`, and
+`/convocation/face-verification-result`. Staff sections use
+`/convocation/staff/instructions`, `/convocation/staff/roster`,
+`/convocation/staff/counter`, and `/convocation/staff/seating`.
+Protected routes send visitors to `/convocation/login` and return them to the
+requested page after login. Authentication currently remains an in-memory demo
+session, so refreshing a protected page requires login again.
+
+The result screen accepts `?status=failed` for the failure preview. The old
+`#/face-verification-result` link and `/stepper/success` callback redirect to the
+new result route. These are display previews; the backend must validate the
+provider's response before treating a verification as complete.
+
+Production hosting must serve `/convocation/index.html` for application URLs
+that do not match a real file. For Nginx, use
+`try_files $uri $uri/ /convocation/index.html;` inside the `/convocation/`
+location. GitHub Pages needs an SPA fallback before clean deep links can be
+refreshed there. Vite's development and preview servers provide this fallback.
+
 ## One-command deployment
 
 From the `srm_changes` branch, run:
