@@ -81,7 +81,6 @@ export function KitDetailsPage({
 
         <div className="student-kit-status-heading">
           <h3>Attendance & Graduation Kit Status (4/4 Completed)</h3>
-          <span><Icon name="check" size={14} /> Clearance Complete</span>
         </div>
 
         <div className="student-kit-items">
