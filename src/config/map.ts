@@ -1,202 +1,76 @@
 import type { IconName } from '../components/ui/Icon'
 
-export type MapCategory = 'all' | 'refreshment' | 'parking' | 'auditorium' | 'gates'
+export type MapCategory = 'all' | 'auditorium' | 'parking' | 'gates' | 'food'
+export const VENUE_ADDRESS = 'R2FW+WM3, Intra College Rd, Potheri, SRM Nagar, Kattankulathur, Tamil Nadu 603203'
+export const PARKING_SOURCE = 'https://webstor.srmist.edu.in/web_assets/downloads/2023/convocation-2023-parent-venues-and-car%20parking.pdf#page=3'
+export const ENTRY_SOURCE = 'https://afmdsrmist2024.in/wp-content/uploads/2024/02/Reach-AFMD.pdf#page=2'
+export const VENUE_SOURCE = 'https://alumni.srmist.edu.in/events/event/540008.dz'
+const mapsSearch = (query: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
 
 export interface VenuePoint {
   id: string
-  mapCode: 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'ENTRY'
   name: string
-  shortLabel: string
-  category: 'refreshment' | 'parking' | 'auditorium' | 'gates'
-  tag: string
-  timing?: string
-  distance: string
-  walkingTime: string
-  tokenRequirement?: string
-  capacity?: string
-  hotspot: { xPercent: number; yPercent: number }
-  color: string
+  category: Exclude<MapCategory, 'all'>
   icon: IconName
   description: string
+  mapQuery: string
+  mapsUrl: string
+  sourceUrl: string
+  sourceLabel: string
+  note: string
   instructions: string[]
 }
 
 export const VENUE_POINTS: VenuePoint[] = [
-  // A - Car Parking Zone P1 (Graduates & Students)
   {
-    id: 'parking-p1',
-    mapCode: 'A',
-    name: 'Zone A: Car Parking P1 (Graduates & Students)',
-    shortLabel: 'Parking Zone P1 (Graduates)',
-    category: 'parking',
-    tag: 'Student Four-Wheeler & Two-Wheeler Lot',
-    capacity: '450 Cars / 600 Two-Wheelers',
-    distance: '200 meters from Main Gate',
-    walkingTime: '3 min walk to Kit Counter',
-    hotspot: { xPercent: 16.5, yPercent: 34.5 },
-    color: '#be123c',
-    icon: 'car',
-    description: 'Designated parking area reserved for graduates and students. Direct pedestrian path connects to the graduation kit counter.',
-    instructions: [
-      'Enter via Campus Main Gate and follow the red route signs for Zone A.',
-      'Display your Graduation Day Pass on the vehicle dashboard.',
-      'Staff marshals are positioned to assist parking layout.',
-    ],
+    id: 'auditorium', name: 'Dr. T. P. Ganesan Auditorium', category: 'auditorium', icon: 'award',
+    description: VENUE_ADDRESS, mapQuery: `Dr. T. P. Ganesan Auditorium, ${VENUE_ADDRESS}`,
+    mapsUrl: mapsSearch(`Dr. T. P. Ganesan Auditorium, ${VENUE_ADDRESS}`),
+    sourceUrl: VENUE_SOURCE, sourceLabel: 'SRMIST venue address', note: 'Venue address confirmed by SRMIST',
+    instructions: ['Approach the auditorium complex via Intra College Road.', 'Follow your pass and on-site signs for your assigned hall and building entrance.', 'Ask security about drop-off and accessible entry; keep the forecourt and emergency routes clear.'],
   },
-
-  // B - Car Parking Zone P2 (Guest & Family Vehicles)
   {
-    id: 'parking-p2',
-    mapCode: 'B',
-    name: 'Zone B: Car Parking P2 (Guest & Family Vehicles)',
-    shortLabel: 'Parking Zone P2 (Family & Guests)',
-    category: 'parking',
-    tag: 'Guest & Family Vehicle Grounds',
-    capacity: '800 Vehicles',
-    distance: '350 meters from Main Gate',
-    walkingTime: '5 min walk (1 min by shuttle)',
-    hotspot: { xPercent: 22.0, yPercent: 60.5 },
-    color: '#be123c',
-    icon: 'car',
-    description: 'Spacious vehicle grounds dedicated to accompanying family members and guests attending the ceremony.',
-    instructions: [
-      'Enter through Gate 2 along the campus perimeter loop.',
-      'Free battery-operated buggy shuttle available for senior citizens.',
-      'Direct paved walkway leading to the Auditorium Guest Portico.',
-    ],
+    id: 'gate-4', name: 'Gate No. 4 — Main Campus', category: 'gates', icon: 'location',
+    description: 'The campus approach documented in the SRM AFMD 2024 auditorium travel guide, via Potheri Railway Station.',
+    // Approximate entrance-circle pin, resolved from the Google listing's R2GR+9W7 plus code.
+    // The travel guide identifies this main-campus approach as Gate 4; it is not a surveyed gate coordinate.
+    mapQuery: '12.8259125,80.042296875',
+    mapsUrl: mapsSearch('12.8259125,80.042296875'),
+    sourceUrl: ENTRY_SOURCE, sourceLabel: 'Auditorium access guide · 2024', note: 'Approximate main-entrance pin · confirm Gate 4 on arrival',
+    instructions: ['From Potheri station, use the overbridge to reach the main-campus side as described in the guide.', 'Check with security for the permitted vehicle entrance and auditorium approach.', 'Gate 4 is a campus gate, not an auditorium seating gate.'],
   },
-
-  // C - Kit Distribution & Walkway
-  {
-    id: 'kit-counter',
-    mapCode: 'C',
-    name: 'Zone C: Kit Distribution & Registration Walkway',
-    shortLabel: 'Kit Distribution & Gown Counters',
-    category: 'auditorium',
-    tag: 'Gown, Robe, Breakfast & Lunch Tokens',
-    timing: '08:00 AM – 09:45 AM',
-    distance: '100 meters from Entry',
-    walkingTime: '1.5 min walk',
-    hotspot: { xPercent: 37.0, yPercent: 63.8 },
-    color: '#1d4ed8',
-    icon: 'tag',
-    description: 'First event checkpoint where graduates verify face attendance and collect their academic gown, ceremonial robe, breakfast coupon, and lunch token.',
+  ...[
+    { id: 'playground-parking', name: 'Playground — in front of the auditorium', location: 'In front of Dr. T. P. Ganesan Auditorium', pin: 'A2oZrTT8pBSL1cLfA', coordinates: '12.823839,80.0463321' },
+    { id: 'mba-parking', name: 'MBA Car Parking', location: 'Behind the Faculty of Management', pin: 'r7Td2Hknv2gnSU896', coordinates: '12.8239892,80.0432757' },
+    { id: 'pf-parking', name: 'PF Hostel Parking', location: 'Behind the Dental College', pin: '8bE6DWf9daG4CYhr9', coordinates: '12.8255905,80.0476413' },
+    { id: 'vip-parking', name: 'VIP Parking — near Vendhar Square', location: 'Near Vendhar Square; restricted access', pin: '4qxrco9SU6B2vR7y6', coordinates: '12.8232204,80.0457832' },
+  ].map((parking): VenuePoint => ({
+    id: parking.id, name: parking.name, category: 'parking', icon: 'car',
+    description: `${parking.location}. Listed in SRM’s 2023 convocation parking guide.`,
+    mapQuery: parking.coordinates, mapsUrl: `https://goo.gl/maps/${parking.pin}`,
+    sourceUrl: PARKING_SOURCE, sourceLabel: 'SRM convocation parking guide · 2023',
+    note: parking.id === 'vip-parking' ? 'Restricted · permission required' : 'Historical parking location · confirm availability',
     instructions: [
-      'Counters are organized by discipline (BBA, BCA, MBA, MCA, M.Com).',
-      'Have your digital QR pass ready on your phone screen.',
-      'Receive your ceremonial gown, stole, breakfast token, and lunch token.',
+      'Use the original Google Maps pin for the approach road.',
+      parking.id === 'vip-parking' ? 'Use only with the appropriate event authorization.' : 'Park here only when directed by campus security or event marshals.',
+      'Current capacity, walking time and shuttle availability have not been confirmed.',
     ],
+  })),
+  {
+    id: 'java-green', name: 'Java Green Food Court', category: 'food', icon: 'coffee',
+    description: 'Campus food court on Mahatma Gandhi Road, Potheri, SRM Nagar, Kattankulathur.',
+    mapQuery: 'Java Green Food Court, Mahatma Gandhi Road, Potheri, SRM Nagar, Kattankulathur',
+    mapsUrl: 'https://www.google.com/maps/?cid=11942677908734381200',
+    sourceUrl: 'https://www.bharatibiz.com/en/java-green-food-court-098407-62269',
+    sourceLabel: 'Java Green directory and linked Google Maps listing', note: 'Campus dining · purchases at your own cost',
+    instructions: ['Open the Google Maps listing for directions and current stall information.', 'Check opening hours and campus visitor access before walking over.', 'This is a nearby dining option, not an assigned convocation meal-token venue.'],
   },
-
-  // D - Dr. T. P. Ganesan Auditorium
   {
-    id: 'auditorium-main',
-    mapCode: 'D',
-    name: 'Zone D: Dr. T. P. Ganesan Auditorium (Main Venue)',
-    shortLabel: 'Dr. T. P. Ganesan Auditorium',
-    category: 'auditorium',
-    tag: 'Main Convocation Venue & Stage',
-    timing: 'Biometric Gate entry opens 09:30 AM · Ceremony begins 10:30 AM',
-    distance: 'Central Complex',
-    walkingTime: '2 min walk from Kit Counter',
-    hotspot: { xPercent: 48.4, yPercent: 76.7 },
-    color: '#1e3a8a',
-    icon: 'award',
-    description: 'Air-conditioned 3,000-seat central auditorium where the degree conferral, registered faculty distribution, and solemn convocation procession take place.',
-    instructions: [
-      'Facial recognition verification at Gate 1, Gate 2, and Gate 3.',
-      'Students proceed to their pre-allotted seats in the main auditorium bowl.',
-      'Guests are escorted to First Floor Gallery 01 and Gallery 02.',
-    ],
-  },
-
-  // E - Food Court 01 (Breakfast)
-  {
-    id: 'food-court-1',
-    mapCode: 'E',
-    name: 'Zone E: Food Court 01 — Breakfast Counter',
-    shortLabel: 'Food Court 01 (Breakfast)',
-    category: 'refreshment',
-    tag: 'Breakfast Dining & Token Validation',
-    timing: '08:30 AM – 10:00 AM',
-    distance: '120 meters from Kit Counter',
-    walkingTime: '2 min walk',
-    tokenRequirement: 'Breakfast Token (From Graduation Kit)',
-    hotspot: { xPercent: 57.5, yPercent: 46.9 },
-    color: '#15803d',
-    icon: 'coffee',
-    description: 'Morning dining pavilion for graduates and their registered guests. Present the breakfast token issued at the kit counter.',
-    instructions: [
-      'Breakfast token validated and redeemed before food service.',
-      'Hot South Indian breakfast buffet (Idli, Vada, Pongal, Kesari, Coffee & Tea).',
-      'Continuous service until 10:00 AM before moving into the auditorium.',
-    ],
-  },
-
-  // F - Photo Session Arena
-  {
-    id: 'photo-booth',
-    mapCode: 'F',
-    name: 'Zone F: Photo Session Arena & Robing Suite',
-    shortLabel: 'Photo Session & Backdrop',
-    category: 'auditorium',
-    tag: 'Official Graduate Portrait Booths',
-    timing: '12:00 PM – 02:00 PM (Post Ceremony)',
-    distance: 'Adjacent to Auditorium East Exit',
-    walkingTime: '1 min walk',
-    hotspot: { xPercent: 34.0, yPercent: 49.9 },
-    color: '#1d4ed8',
-    icon: 'camera',
-    description: 'Professional graduation photo booths with official university backdrops for individual and family portraits post-degree receipt.',
-    instructions: [
-      'Graduates proceed here immediately after receiving degree certificates.',
-      'Photo session completion milestone unlocks the lunch token validation.',
-      'Digital photos can be accessed online via your registration ID.',
-    ],
-  },
-
-  // G - Food Court 02 (Lunch Feast)
-  {
-    id: 'food-court-2',
-    mapCode: 'G',
-    name: 'Zone G: Food Court 02 — Grand Lunch Feast',
-    shortLabel: 'Food Court 02 (Lunch Feast)',
-    category: 'refreshment',
-    tag: 'Lunch Dining & Token Validation',
-    timing: '12:30 PM – 02:30 PM',
-    distance: '180 meters from Photo Arena',
-    walkingTime: '3 min walk',
-    tokenRequirement: 'Lunch Token (From Graduation Kit)',
-    hotspot: { xPercent: 52.3, yPercent: 30.9 },
-    color: '#0284c7',
-    icon: 'coffee',
-    description: 'Post-ceremony grand lunch feast for all graduates and registered accompanying guests following the photo session milestone.',
-    instructions: [
-      'Present and redeem your Lunch Token at the dining entrance.',
-      'Elaborate multi-cuisine festive buffet with vegetarian & non-vegetarian counters.',
-      'Covered lawn dining pavilion with ample seating for families.',
-    ],
-  },
-
-  // YOU ARE HERE - Campus Entry
-  {
-    id: 'campus-entry',
-    mapCode: 'ENTRY',
-    name: 'Main Campus Gateway (You Are Here)',
-    shortLabel: 'Main Gateway Checkpoint',
-    category: 'gates',
-    tag: 'Campus Arrival & Registration Check',
-    timing: 'Gates open 07:30 AM',
-    distance: '0 meters (Starting Point)',
-    walkingTime: 'Arrival Entrance',
-    hotspot: { xPercent: 69.1, yPercent: 59.6 },
-    color: '#65a30d',
-    icon: 'location',
-    description: 'Main arrival arch on GST Road opposite Potheri Railway Station. Proceed straight down the boulevard toward Kit Counters (Zone C) or Parking (Zones A & B).',
-    instructions: [
-      'Show your Graduation Day Pass on entry for gate admission.',
-      'Pedestrians walk along the shaded central boulevard directly to Zone C.',
-      'Vehicles follow marshals toward Zone A (Students) or Zone B (Guests).',
-    ],
+    id: 'vendhar-square', name: 'Vendhar Square Food Court', category: 'food', icon: 'coffee',
+    description: 'Food court in the auditorium area, at R2FW+83, Potheri, SRM Nagar, Kattankulathur.',
+    mapQuery: '12.82387,80.04562', mapsUrl: mapsSearch('Vendhar Square Food Court, R2FW+83, Potheri, Kattankulathur'),
+    sourceUrl: 'https://indiarestros.com/r/vendhar-square-guduvancheri-35cgjdq59n',
+    sourceLabel: 'Vendhar Square food-court location listing', note: 'Near auditorium · purchases at your own cost',
+    instructions: ['Select Open location for the food-court listing and walking directions.', 'Confirm current food-stall availability on arrival.', 'Students and accompanying guests should make their own food arrangements; no event meal entitlement is implied.'],
   },
 ]

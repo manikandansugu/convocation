@@ -69,12 +69,12 @@ const readCertificateStatuses = (): CertificateStatusMap => {
   }
 }
 
-const startFaceVerificationRedirect = () => {
+const startFaceVerificationRedirect = (externalRefId: string) => {
   // A verification attempt needs fresh transaction values, including retries.
   const random1 = window.crypto.randomUUID()
   const random2 = window.crypto.randomUUID()
   window.location.assign(
-    `https://demoidv-authserver.dev-quantum.necdp.com/realms/cb907b11-7d45-474b-ac68-a3c863012582/protocol/openid-connect/auth?client_id=srmtent-auth&redirect_uri=https://manikandansugu.github.io/convocation/face-verification-result&response_type=code&scope=openid%20profile%20idv_auth&state=ikEoOmGEbj2M%7CcorrelationId%3D6615778M${random1}&nonce=SlN9PinFFRVV6Lp2PLsw2a3v2yJVzM${random2}M&login_hint=externalRefId=stutstmed3`,
+    `https://demoidv-authserver.dev-quantum.necdp.com/realms/cb907b11-7d45-474b-ac68-a3c863012582/protocol/openid-connect/auth?client_id=srmtent-auth&redirect_uri=https://manikandansugu.github.io/convocation/face-verification-result&response_type=code&scope=openid%20profile%20idv_auth&state=ikEoOmGEbj2M%7CcorrelationId%3D6615778M${random1}&nonce=SlN9PinFFRVV6Lp2PLsw2a3v2yJVzM${random2}M&login_hint=externalRefId=${encodeURIComponent(externalRefId)}`,
   )
 }
 
@@ -145,7 +145,7 @@ function App() {
     if (activePage === 'Face Verification Consent') {
       return <FaceVerificationConsentPage
         onBack={() => navigateTo('Student Information')}
-        onAgree={startFaceVerificationRedirect}
+        onAgree={() => startFaceVerificationRedirect(studentInfo.netId || studentInfo.registerNumber)}
       />
     }
     if (activePage === 'Instructions') {
@@ -349,7 +349,7 @@ function App() {
       case 'Map':
         return {
           title: 'Campus & Venue Map',
-          subtitle: 'Locate the Auditorium, Refreshment zones (Breakfast & Lunch), and designated Car Parking areas.',
+          subtitle: 'Find the auditorium, documented campus access and parking locations on Google Maps.',
           eyebrow: 'SRM CAMPUS · CONVOCATION 2026',
           icon: 'map',
           status: { label: 'Event Day Guide', icon: 'location', tone: 'info' },

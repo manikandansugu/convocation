@@ -1,250 +1,59 @@
 import { useState } from 'react'
 import { Icon } from '../components/ui/Icon'
-import { VENUE_POINTS, type MapCategory, type VenuePoint } from '../config/map'
-import wayfindingMapImg from '../assets/campus-wayfinding-map.jpg'
+import { VENUE_ADDRESS, VENUE_POINTS, type MapCategory } from '../config/map'
+
+const categories: { id: MapCategory; label: string }[] = [
+  { id: 'all', label: 'All locations' }, { id: 'auditorium', label: 'Auditorium' },
+  { id: 'gates', label: 'Entrances' }, { id: 'parking', label: 'Parking' },
+  { id: 'food', label: 'Nearby Food Courts' },
+]
 
 export function MapPage() {
   const [activeCategory, setActiveCategory] = useState<MapCategory>('all')
-  const [selectedPointId, setSelectedPointId] = useState<string>('food-court-1')
-
-  const filteredPoints = activeCategory === 'all'
-    ? VENUE_POINTS
-    : VENUE_POINTS.filter((p) => p.category === activeCategory)
-
-  const selectedPoint: VenuePoint =
-    VENUE_POINTS.find((p) => p.id === selectedPointId) || VENUE_POINTS[0]
-
-  const refreshmentPoints = VENUE_POINTS.filter((p) => p.category === 'refreshment')
-  const parkingPoints = VENUE_POINTS.filter((p) => p.category === 'parking')
-  const wayfindingDirectory = VENUE_POINTS.filter((p) => p.mapCode !== 'ENTRY')
+  const [selectedPointId, setSelectedPointId] = useState('auditorium')
+  const selectedPoint = VENUE_POINTS.find((point) => point.id === selectedPointId) || VENUE_POINTS[0]
+  const filteredPoints = VENUE_POINTS.filter((point) => activeCategory === 'all' || point.category === activeCategory)
+  const embedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(selectedPoint.mapQuery)}&z=17&output=embed`
+  const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`Dr. T. P. Ganesan Auditorium, ${VENUE_ADDRESS}`)}`
 
   return (
-    <div className="page campus-map-page">
-      {/* Top Toolbar */}
+    <div className="page campus-map-page real-campus-map-page">
       <section className="panel map-toolbar-panel">
         <div className="map-toolbar-header">
-          <div>
-            <span className="eyebrow">SRM INSTITUTE OF SCIENCE AND TECHNOLOGY · KATTANKULATHUR</span>
-            <h2>Campus & Event Venue Wayfinding Map</h2>
-            <p>
-              Navigate the campus layout for <strong>Dr. T. P. Ganesan Auditorium</strong>, morning and afternoon <strong>Refreshment zones (Breakfast & Lunch)</strong>, and designated <strong>Car Parking areas</strong>.
-            </p>
-          </div>
-          <div className="map-external-actions">
-            <a
-              href="https://maps.google.com/?q=Dr.+T.+P.+Ganesan+Auditorium,+SRM+University,+Kattankulathur"
-              target="_blank"
-              rel="noreferrer"
-              className="btn-google-maps"
-              title="Open Auditorium in Google Maps"
-            >
-              <Icon name="location" size={16} /> Open in Google Maps
-            </a>
-          </div>
+          <div><span className="eyebrow">SRMIST · KATTANKULATHUR</span><h2>Campus &amp; Venue Map</h2>
+            <p><strong>Dr. T. P. Ganesan Auditorium</strong><br />{VENUE_ADDRESS}</p></div>
+          <a href={directionsUrl} target="_blank" rel="noopener noreferrer" className="btn-google-maps"><Icon name="location" size={16} /> Directions to auditorium</a>
         </div>
-
-        <div className="map-category-tabs" role="tablist" aria-label="Venue map filters">
-          <button
-            type="button"
-            className={activeCategory === 'all' ? 'active' : ''}
-            onClick={() => setActiveCategory('all')}
-          >
-            All Wayfinding Zones ({VENUE_POINTS.length})
-          </button>
-          <button
-            type="button"
-            className={activeCategory === 'refreshment' ? 'active highlight-green' : ''}
-            onClick={() => { setActiveCategory('refreshment'); setSelectedPointId('food-court-1') }}
-          >
-            <Icon name="coffee" size={14} /> Refreshment & Dining ({refreshmentPoints.length})
-          </button>
-          <button
-            type="button"
-            className={activeCategory === 'parking' ? 'active highlight-amber' : ''}
-            onClick={() => { setActiveCategory('parking'); setSelectedPointId('parking-p1') }}
-          >
-            <Icon name="car" size={14} /> Car Parking ({parkingPoints.length})
-          </button>
-          <button
-            type="button"
-            className={activeCategory === 'auditorium' ? 'active' : ''}
-            onClick={() => { setActiveCategory('auditorium'); setSelectedPointId('auditorium-main') }}
-          >
-            <Icon name="award" size={14} /> Auditorium & Stage
-          </button>
-          <button
-            type="button"
-            className={activeCategory === 'gates' ? 'active' : ''}
-            onClick={() => { setActiveCategory('gates'); setSelectedPointId('campus-entry') }}
-          >
-            <Icon name="location" size={14} /> Campus Entry
-          </button>
+        <div className="map-category-tabs" role="group" aria-label="Filter locations">
+          {categories.map((category) => <button key={category.id} type="button" aria-pressed={activeCategory === category.id}
+            className={activeCategory === category.id ? 'active' : ''} onClick={() => {
+              setActiveCategory(category.id)
+              const first = VENUE_POINTS.find((point) => category.id === 'all' || point.category === category.id)
+              if (first) setSelectedPointId(first.id)
+            }}>{category.label}</button>)}
         </div>
       </section>
-
-      {/* Main Wayfinding Map & Directory Grid */}
-      <section className="panel map-visual-shell">
-        <header className="map-schematic-header">
-          <div className="map-schematic-title">
-            <Icon name="map" size={20} />
-            <div>
-              <h3>Official Convocation Wayfinding Map</h3>
-              <span>Interactive layout: click any zone (A to G or You Are Here) on the map or in the directory</span>
-            </div>
-          </div>
-          <div className="map-legend-pills">
-            <span className="legend-pill refreshment"><i /> Refreshment (E, G)</span>
-            <span className="legend-pill parking"><i /> Car Parking (A, B)</span>
-            <span className="legend-pill auditorium"><i /> Auditorium & Stage (D)</span>
-            <span className="legend-pill gates"><i /> You Are Here (Entry)</span>
-          </div>
-        </header>
-
-        <div className="wayfinding-layout-grid">
-          {/* Visual Map with Interactive Hotspots */}
-          <div className="wayfinding-map-stage">
-            <div className="wayfinding-map-wrapper">
-              <img
-                src={wayfindingMapImg}
-                alt="Convocation Wayfinding Map"
-                className="wayfinding-map-image"
-              />
-
-              {/* Interactive Hotspot Buttons Overlaid on Map Letters */}
-              {filteredPoints.map((point) => {
-                const isSelected = selectedPoint.id === point.id
-                return (
-                  <button
-                    key={point.id}
-                    type="button"
-                    className={`map-hotspot-pin ${point.mapCode === 'ENTRY' ? 'entry-hotspot' : ''} ${isSelected ? 'selected' : ''}`}
-                    style={{
-                      left: `${point.hotspot.xPercent}%`,
-                      top: `${point.hotspot.yPercent}%`,
-                    }}
-                    onClick={() => setSelectedPointId(point.id)}
-                    title={`${point.name} — Click to view details`}
-                    aria-label={`Zone ${point.mapCode}: ${point.name}`}
-                  >
-                    <span className="hotspot-badge" style={{ backgroundColor: point.color }}>
-                      {point.mapCode === 'ENTRY' ? (
-                        <Icon name="location" size={13} />
-                      ) : (
-                        point.mapCode
-                      )}
-                    </span>
-                    <span className="hotspot-tooltip">
-                      <strong>Zone {point.mapCode}</strong>
-                      <small>{point.shortLabel}</small>
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Quick Wayfinding Directory (A to G) */}
-          <div className="wayfinding-directory-sidebar">
-            <div className="directory-header">
-              <Icon name="grid" size={16} />
-              <h4>Wayfinding Directory</h4>
-              <span>Zones A – G</span>
-            </div>
-
-            <div className="directory-list">
-              {wayfindingDirectory.map((point) => {
-                const isSelected = selectedPoint.id === point.id
-                return (
-                  <button
-                    key={point.id}
-                    type="button"
-                    className={`directory-item-btn ${isSelected ? 'active' : ''} ${point.category}`}
-                    onClick={() => setSelectedPointId(point.id)}
-                  >
-                    <span className="directory-code-pill" style={{ backgroundColor: point.color }}>
-                      {point.mapCode}
-                    </span>
-                    <div className="directory-item-info">
-                      <strong>{point.shortLabel}</strong>
-                      <span>{point.walkingTime}</span>
-                    </div>
-                    <div className="directory-item-icon">
-                      <Icon name={point.icon} size={15} />
-                    </div>
-                  </button>
-                )
-              })}
-
-              {/* You Are Here Entry Row */}
-              <button
-                type="button"
-                className={`directory-item-btn entry-row ${selectedPoint.id === 'campus-entry' ? 'active' : ''}`}
-                onClick={() => setSelectedPointId('campus-entry')}
-              >
-                <span className="directory-code-pill entry-pill">
-                  <Icon name="location" size={12} />
-                </span>
-                <div className="directory-item-info">
-                  <strong>You Are Here (Main Entry)</strong>
-                  <span>Arrival Checkpoint</span>
-                </div>
-                <div className="directory-item-icon">
-                  <span className="pulse-dot" />
-                </div>
-              </button>
-            </div>
-          </div>
+      <div className="real-map-notice"><Icon name="location" size={20} /><p>Parking pins are from SRM’s 2023 convocation guide; the campus entrance is documented in a 2024 travel guide. These do not confirm 2026 event access. Follow campus security and event signs for parking, drop-off and building entrances.</p></div>
+      <section className="real-map-layout" aria-label="Campus map and location directory">
+        <div className="panel real-map-panel">
+          <header><div><span className="eyebrow">GOOGLE MAPS</span><h3>{selectedPoint.name}</h3></div>
+            <a href={selectedPoint.mapsUrl} target="_blank" rel="noopener noreferrer">Open location <Icon name="arrow" size={16} /></a></header>
+          <iframe key={selectedPoint.id} title={`Google Maps: ${selectedPoint.name}`} src={embedUrl}
+            loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
+          <p className="real-map-fallback">If the map does not load or a pin cannot be resolved, use <a href={selectedPoint.mapsUrl} target="_blank" rel="noopener noreferrer">Open location in Google Maps</a>. Use Google Maps for current routes and travel-time estimates.</p>
         </div>
-
-        {/* Selected Location Detailed Information Card */}
-        <div className="map-selected-poi-card">
-          <div className="poi-icon-box" style={{ background: `${selectedPoint.color}15`, color: selectedPoint.color }}>
-            <Icon name={selectedPoint.icon} size={24} />
-          </div>
-          <div className="poi-info">
-            <div className="poi-header-row">
-              <span className={`poi-category-badge ${selectedPoint.category}`}>
-                {selectedPoint.mapCode !== 'ENTRY' && `Zone ${selectedPoint.mapCode} · `}
-                {selectedPoint.tag}
-              </span>
-              <span className="poi-distance-pill">
-                <Icon name="clock" size={12} /> {selectedPoint.walkingTime} ({selectedPoint.distance})
-              </span>
-            </div>
-            <h4>{selectedPoint.name}</h4>
-            <p>{selectedPoint.description}</p>
-
-            <div className="poi-meta-chips">
-              {selectedPoint.timing && (
-                <div className="meta-chip">
-                  <strong>Hours:</strong> <span>{selectedPoint.timing}</span>
-                </div>
-              )}
-              {selectedPoint.tokenRequirement && (
-                <div className="meta-chip token-chip">
-                  <Icon name="ticket" size={13} />
-                  <strong>Pass Token:</strong> <span>{selectedPoint.tokenRequirement}</span>
-                </div>
-              )}
-              {selectedPoint.capacity && (
-                <div className="meta-chip">
-                  <strong>Capacity:</strong> <span>{selectedPoint.capacity}</span>
-                </div>
-              )}
-            </div>
-
-            <ul className="poi-instruction-list">
-              {selectedPoint.instructions.map((inst, idx) => (
-                <li key={idx}>
-                  <Icon name="check" size={13} />
-                  <span>{inst}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
+        <aside className="panel real-map-directory" aria-label="Location directory"><h3>Locations &amp; access</h3>
+          {filteredPoints.map((point) => <button type="button" key={point.id} className={selectedPoint.id === point.id ? 'active' : ''}
+            aria-pressed={selectedPoint.id === point.id} onClick={() => setSelectedPointId(point.id)}><Icon name={point.icon} size={21} />
+            <span><strong>{point.name.split(' — ')[0]}</strong><small>{point.note.split(' · ')[0]}</small></span></button>)}
+        </aside>
       </section>
-
+      <section className="panel real-map-details" aria-label="Selected location details">
+        <div className="real-map-detail-heading"><Icon name={selectedPoint.icon} size={24} /><div><span className="eyebrow">{selectedPoint.category.toUpperCase()}</span><h3>{selectedPoint.name}</h3></div></div>
+        <p>{selectedPoint.description}</p><span className="real-map-status">{selectedPoint.note}</span>
+        <ul>{selectedPoint.instructions.map((instruction) => <li key={instruction}>{instruction}</li>)}</ul>
+        <a href={selectedPoint.sourceUrl} target="_blank" rel="noopener noreferrer">Source: {selectedPoint.sourceLabel} <Icon name="arrow" size={14} /></a>
+      </section>
     </div>
   )
 }

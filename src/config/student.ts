@@ -79,6 +79,11 @@ export const COE_APPROVED_STUDENTS: COEStudent[] = [
   },
 ]
 
+export const STUDENT_LOGIN_CREDENTIALS = [
+  { netId: 'stutstmed3', password: 'srm123', registerNumber: 'EA2026010001' },
+  { netId: 'stutstmed5', password: 'srm123', registerNumber: 'RA2011003010489' },
+] as const
+
 export const STUDENT: Student = {
   name: 'Aadhithya Raj',
   registerNumber: 'EA2026010001',

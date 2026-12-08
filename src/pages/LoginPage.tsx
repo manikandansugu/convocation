@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Icon } from '../components/ui/Icon'
-import { COE_APPROVED_STUDENTS } from '../config/student'
+import { COE_APPROVED_STUDENTS, STUDENT_LOGIN_CREDENTIALS } from '../config/student'
 import { DEFAULT_STAFF, type StaffMember } from '../config/staff'
 import { FACULTY_LOGIN_CREDENTIALS, INITIAL_FACULTY_LIST } from '../config/faculty'
 import type { FacultyMember } from '../types/faculty'
@@ -26,8 +26,8 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   const [coeStudents, setCoeStudents] = useState<COEStudent[]>(COE_APPROVED_STUDENTS)
 
   // Student Form State
-  const [netId, setNetId] = useState('C10001')
-  const [password, setPassword] = useState('123456')
+  const [netId, setNetId] = useState('stutstmed3')
+  const [password, setPassword] = useState('srm123')
   const [studentError, setStudentError] = useState('')
   const [inAbsentiaStudent, setInAbsentiaStudent] = useState<COEStudent | null>(null)
 
@@ -51,9 +51,16 @@ export function LoginPage({ onLogin }: LoginPageProps) {
     }
 
     // Verify against COE Approved Student List (Step 1 requirement)
-    const matching = coeStudents.find(
-      (s) => s.netId.toUpperCase() === query || s.registerNumber.toUpperCase() === query,
+    const credential = STUDENT_LOGIN_CREDENTIALS.find((entry) => entry.netId.toUpperCase() === query)
+    if (credential && password !== credential.password) {
+      setStudentError('Invalid Student ID or password.')
+      return
+    }
+    const record = coeStudents.find(
+      (s) => credential ? s.registerNumber === credential.registerNumber
+        : s.netId.toUpperCase() === query || s.registerNumber.toUpperCase() === query,
     )
+    const matching = record && credential ? { ...record, netId: credential.netId } : record
 
     if (!matching) {
       setStudentError('Access Restricted: NetID is not present in the COE-approved eligible graduates list for Convocation 2026. Please contact the Controller of Examinations (COE) Office.')
@@ -248,7 +255,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                     <input
                       value={netId}
                       onChange={(event) => setNetId(event.target.value)}
-                      placeholder="NetID or Register Number (e.g. C10001)"
+                      placeholder="Student ID (e.g. stutstmed3)"
                       aria-label="NetID"
                       autoComplete="username"
                     />
