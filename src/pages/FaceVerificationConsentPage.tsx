@@ -33,6 +33,16 @@ export function FaceVerificationConsentPage({ onAgree, onBack }: FaceVerificatio
           <h3>What data is involved</h3>
           <p>Your live face image, your photo on record, and the verification result.</p>
         </div>
+        <div className="face-consent-section">
+          <h3>Before you start</h3>
+          <p>For a successful match, please:</p>
+          <ul>
+            <li>Remove your <strong>cap, hat, or any head covering</strong> (except for religious or medical reasons).</li>
+            <li>Remove your <strong>glasses and sunglasses</strong>.</li>
+            <li>Face the camera directly in a <strong>well-lit place</strong>.</li>
+            <li>Keep your face fully visible, with no mask and no hair covering your face.</li>
+          </ul>
+        </div>
         <div>
           <label className="face-consent-checkbox">
             <input type="checkbox" checked={consented} required onChange={(event) => setConsented(event.target.checked)} />

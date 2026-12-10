@@ -1,0 +1,24 @@
+import { configureStore } from '@reduxjs/toolkit'
+import { FLUSH, PAUSE, PERSIST, PURGE, REGISTER, REHYDRATE, createTransform, persistReducer, persistStore } from 'redux-persist'
+import { sessionStorageAdapter } from './sessionStorage'
+import { authReducer } from './auth'
+import type { VerificationState } from './verification'
+
+const recoverInterruptedVerification = createTransform<VerificationState, VerificationState>(
+  (state) => state,
+  (state) => state.status === 'pending' ? {
+    ...state, status: 'failed', message: 'Verification was interrupted. Please start a new camera verification.',
+  } : state,
+  { whitelist: ['verification'] },
+)
+const persistedAuth = persistReducer({ key: 'auth', version: 1, storage: sessionStorageAdapter, transforms: [recoverInterruptedVerification] }, authReducer)
+
+export const store = configureStore({
+  reducer: { auth: persistedAuth },
+  middleware: (getDefaultMiddleware) => getDefaultMiddleware({
+    serializableCheck: { ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER] },
+  }),
+})
+export const persistor = persistStore(store)
+export type RootState = ReturnType<typeof store.getState>
+export type AppDispatch = typeof store.dispatch

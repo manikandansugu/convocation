@@ -64,14 +64,39 @@ Navigation uses React Router's `BrowserRouter` with the Vite base path
 `/convocation/staff/instructions`, `/convocation/staff/roster`,
 `/convocation/staff/counter`, and `/convocation/staff/seating`.
 Protected routes send visitors to `/convocation/login` and return them to the
-requested page after login. The demo session is retained in session storage
-across refreshes and the external verification redirect in the same tab.
-Signing out clears it; backend authentication remains a separate integration.
+requested page after login. Student sign-in uses the convocation login API.
+Redux Persist retains the auth slice in session storage at `persist:auth`;
+`state.auth.loginResponse` contains the complete, unchanged API response,
+including tokens, profile, permissions and location data. Selectors map profile
+fields for display without modifying the response. Missing fields show
+“Not provided”; degree IDs are not interpreted as degree names.
+`PersistGate` waits for session rehydration before routing. The session survives
+refreshes and the external verification redirect in the same tab. Signing out
+clears the persisted login response. Legacy login-response storage is migrated
+on startup and superseded manual session keys are removed.
 
-The result screen accepts `?status=failed` for the failure preview. The old
-`#/face-verification-result` link and `/stepper/success` callback redirect to the
-new result route. These are display previews; the backend must validate the
-provider's response before treating a verification as complete.
+The result screen reads all callback query parameters and exchanges the IDVS
+authorization code with `POST /api/convocationexchangecode`. It uses the token
+and student profile from the persisted login response; credentials and codes
+are never hardcoded. `state.auth.verification.params` retains the callback
+parameters and `state.auth.verification.response` retains the complete JSON
+response. Loading and failure states do not expose Continue to Payment.
+The old `#/face-verification-result` link and `/stepper/success` callback redirect
+to the same result route.
+
+The exchange request's `redirectURL` is shared with the IDVS authorization URL
+and must be the exact registered callback. `referenceId`, `firstName`, and
+`gender` come from the student profile; `facultyId` is `0` for students.
+`dataset_name` uses the profile value if supplied, otherwise an empty string;
+the backend must provide the dataset name if the provider requires one.
+An authorization code is only submitted once per persisted attempt, including
+React Strict Mode, refreshes, and failures. An interrupted request requires a
+new camera verification rather than replaying a potentially consumed code.
+The exchange endpoint's Swagger currently has no response schema. The UI
+recognizes explicit success/match flags and status values, gives a face-mismatch
+flag precedence over a generic success envelope, and fails closed on unknown
+response shapes. Validate this mapping with the backend's real response before
+release.
 
 Production hosting must serve `/convocation/index.html` for application URLs
 that do not match a real file. For Nginx, use

@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Icon } from '../components/ui/Icon'
-import { COE_APPROVED_STUDENTS, STUDENT_LOGIN_CREDENTIALS } from '../config/student'
+import { loginStudent, type ConvocationLoginResponse } from '../services/auth'
 import { DEFAULT_STAFF, type StaffMember } from '../config/staff'
 import { FACULTY_LOGIN_CREDENTIALS, INITIAL_FACULTY_LIST } from '../config/faculty'
 import type { FacultyMember } from '../types/faculty'
-import type { COEStudent } from '../types/registration'
 
 export type UserRole = 'student' | 'staff'
 
@@ -14,7 +13,7 @@ interface LoginPageProps {
   onLogin: (
     role: UserRole,
     payload?: {
-      student?: COEStudent
+      loginResponse?: ConvocationLoginResponse
       faculty?: FacultyMember
       staff?: StaffMember
       initialTab?: StaffTab
@@ -23,13 +22,11 @@ interface LoginPageProps {
 }
 export function LoginPage({ onLogin }: LoginPageProps) {
   const [role, setRole] = useState<UserRole>('student')
-  const [coeStudents, setCoeStudents] = useState<COEStudent[]>(COE_APPROVED_STUDENTS)
 
   // Student Form State
-  const [netId, setNetId] = useState('stutstmed3')
-  const [password, setPassword] = useState('srm123')
+  const [netId, setNetId] = useState('')
+  const [password, setPassword] = useState('')
   const [studentError, setStudentError] = useState('')
-  const [inAbsentiaStudent, setInAbsentiaStudent] = useState<COEStudent | null>(null)
 
   // Faculty and staff sign-in state
   const [operationsNetId, setOperationsNetId] = useState('FACMCA01')
@@ -39,63 +36,23 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   const [showPassword, setShowPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const handleStudentSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleStudentSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (isSubmitting) return
     setStudentError('')
-    setInAbsentiaStudent(null)
-
-    const query = netId.trim().toUpperCase()
-    if (!query) {
-      setStudentError('Please enter your NetID or Register Number.')
+    if (!netId.trim() || !password) {
+      setStudentError('Please enter your Student ID and password.')
       return
     }
-
-    // Verify against COE Approved Student List (Step 1 requirement)
-    const credential = STUDENT_LOGIN_CREDENTIALS.find((entry) => entry.netId.toUpperCase() === query)
-    if (credential && password !== credential.password) {
-      setStudentError('Invalid Student ID or password.')
-      return
-    }
-    const record = coeStudents.find(
-      (s) => credential ? s.registerNumber === credential.registerNumber
-        : s.netId.toUpperCase() === query || s.registerNumber.toUpperCase() === query,
-    )
-    const matching = record && credential ? { ...record, netId: credential.netId } : record
-
-    if (!matching) {
-      setStudentError('Access Restricted: NetID is not present in the COE-approved eligible graduates list for Convocation 2026. Please contact the Controller of Examinations (COE) Office.')
-      return
-    }
-
-    if (!matching.coeApproved) {
-      setStudentError('Access Restricted: Your graduation clearance is pending with the COE Office.')
-      return
-    }
-
-    // Check attendance confirmation (Step 1)
-    if (matching.attendanceMode === 'in_absentia') {
-      setInAbsentiaStudent(matching)
-      return
-    }
-
     setIsSubmitting(true)
-    window.setTimeout(() => {
+    try {
+      const loginResponse = await loginStudent(netId, password)
+      onLogin('student', { loginResponse })
+    } catch (error) {
+      setStudentError(error instanceof Error ? error.message : 'Unable to sign in. Please try again.')
+    } finally {
       setIsSubmitting(false)
-      onLogin('student', { student: matching })
-    }, 600)
-  }
-
-  const confirmInPersonAttendance = (studentToConfirm: COEStudent) => {
-    const updated = coeStudents.map((s) =>
-      s.netId === studentToConfirm.netId ? { ...s, attendanceMode: 'in_person' as const } : s,
-    )
-    setCoeStudents(updated)
-    setInAbsentiaStudent(null)
-    setIsSubmitting(true)
-    window.setTimeout(() => {
-      setIsSubmitting(false)
-      onLogin('student', { student: { ...studentToConfirm, attendanceMode: 'in_person' } })
-    }, 600)
+    }
   }
 
   const handleOperationsSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -208,54 +165,14 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                 <p>Login with your NetID to access registration and generate your Graduation Day Pass</p>
               </div>
 
-              {inAbsentiaStudent ? (
-                <div className="in-absentia-warning-box">
-                  <div className="warning-header">
-                    <Icon name="help" size={20} />
-                    <strong>Attendance Status: In Absentia</strong>
-                  </div>
-                  <p>
-                    Hello <strong>{inAbsentiaStudent.name}</strong> ({inAbsentiaStudent.registerNumber}).
-                    You are on the COE-approved list, but your attendance is currently recorded as <strong>In Absentia</strong>.
-                    Degree certificates for in absentia graduates are sent via post.
-                  </p>
-                  <p className="notice-sub">
-                    To attend Graduation Day in person and receive your Graduation Kit, Gown, Robe and Tokens, please confirm In-Person attendance.
-                  </p>
-                  <div className="absentia-actions">
-                    <button
-                      type="button"
-                      className="flow-primary"
-                      onClick={() => confirmInPersonAttendance(inAbsentiaStudent)}
-                    >
-                      <Icon name="check" size={16} /> Confirm In-Person Attendance & Register
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      onClick={() => setInAbsentiaStudent(null)}
-                    >
-                      Back
-                    </button>
-                  </div>
-
-                  <div className="login-assistance-card">
-                    <div className="login-assistance-icon">
-                      <Icon name="help" size={16} />
-                    </div>
-                    <div className="login-assistance-text">
-                      <strong>Login Assistance:</strong> If you experience any difficulties while logging in to the student portal or accessing your Graduation Pass, please contact the support team or raise a support ticket through your student portal for assistance.
-                    </div>
-                  </div>
-                </div>
-              ) : (
                 <form className="login-form" onSubmit={handleStudentSubmit} noValidate>
                   <div className="login-input">
                     <Icon name="user" size={21} />
                     <input
                       value={netId}
                       onChange={(event) => setNetId(event.target.value)}
-                      placeholder="Student ID (e.g. stutstmed3)"
+                      placeholder="Student ID"
+                      disabled={isSubmitting}
                       aria-label="NetID"
                       autoComplete="username"
                     />
@@ -270,6 +187,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                       placeholder="Password"
                       aria-label="Password"
                       autoComplete="current-password"
+                      disabled={isSubmitting}
                     />
                     <button
                       type="button"
@@ -289,7 +207,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
 
                   <button type="submit" className="login-submit" disabled={isSubmitting}>
                     {isSubmitting ? (
-                      <><span className="spinner" /> Verifying COE Approved List…</>
+                      <><span className="spinner" /> Signing in…</>
                     ) : (
                       <>Access Online Registration <Icon name="arrow" size={19} /></>
                     )}
@@ -304,7 +222,6 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                     </div>
                   </div>
                 </form>
-              )}
             </>
           )}
 

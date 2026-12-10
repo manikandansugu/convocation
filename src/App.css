@@ -1201,6 +1201,8 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
 .face-result-status-icon { width: 76px; height: 76px; margin: 0 auto 20px; border-radius: 50%; display: grid; place-items: center; }
 .face-result-card.success .face-result-status-icon { color: #fff; background: #19a55a; box-shadow: 0 0 0 10px #e9f9f0; }
 .face-result-card.failed .face-result-status-icon { color: #fff; background: #dc3545; box-shadow: 0 0 0 10px #fff0f1; }
+.face-result-card.pending .face-result-status-icon { color: #1769e8; background: #edf4ff; box-shadow: 0 0 0 10px #f5f9ff; }
+.face-result-badge.pending { color: #1769e8; border: 1px solid #bfdbfe; background: #eff6ff; }
 .face-result-card > .eyebrow { margin-bottom: 8px; }
 .face-result-card > h2 { margin: 0; color: #172033; font: 800 24px var(--display); }
 .face-result-message { max-width: 620px; margin: 10px auto 24px; color: #64748b; font-size: 14px; line-height: 1.6; }

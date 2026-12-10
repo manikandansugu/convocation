@@ -5,6 +5,8 @@ export interface Guest {
 }
 
 export interface Student {
+  registrationId?: string
+  academicYear?: string
   name: string
   registerNumber: string
   netId?: string

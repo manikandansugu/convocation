@@ -1,7 +1,7 @@
 import { Icon } from '../components/ui/Icon'
 import type { Student } from '../types/registration'
 
-export type FaceVerificationStatus = 'success' | 'failed'
+export type FaceVerificationStatus = 'pending' | 'success' | 'failed'
 
 export interface FaceVerificationResult {
   status: FaceVerificationStatus
@@ -29,6 +29,7 @@ export function FaceVerificationResultPage({
   onRaiseQuery,
 }: FaceVerificationResultPageProps) {
   const verified = result.status === 'success'
+  const pending = result.status === 'pending'
 
   return (
     <div className="page prototype-page face-result-page">
@@ -39,13 +40,13 @@ export function FaceVerificationResultPage({
         <i className={verified ? 'done' : ''} />
         <span>3</span><i /><span>4</span><i /><span>5</span>
       </div>
-      <section className={`panel face-result-card ${verified ? 'success' : 'failed'}`}>
+      <section className={`panel face-result-card ${result.status}`} aria-busy={pending}>
         <div className="face-result-status-icon">
-          <Icon name={verified ? 'check' : 'x'} size={34} />
+          <Icon name={pending ? 'clock' : verified ? 'check' : 'x'} size={34} />
         </div>
 
-        <h2>{verified ? 'Face verification successful' : 'Face verification unsuccessful'}</h2>
-        <p className="face-result-message">
+        <h2>{pending ? 'Confirming face verification' : verified ? 'Face verification successful' : 'Face verification unsuccessful'}</h2>
+        <p className="face-result-message" role="status" aria-live="polite">
           {result.message || (verified
             ? 'Your live photo and student identity were matched successfully.'
             : 'We could not confidently match your live photo with the registered student photograph.')}
@@ -62,8 +63,8 @@ export function FaceVerificationResultPage({
             <span>{student.registerNumber}</span>
             <small>{student.degree} · {student.program || student.department}</small>
           </div>
-          <span className={`face-result-badge ${verified ? 'success' : 'failed'}`}>
-            <Icon name={verified ? 'shield' : 'x'} size={14} /> {verified ? 'Identity Verified' : 'Verification Failed'}
+          <span className={`face-result-badge ${result.status}`}>
+            <Icon name={pending ? 'clock' : verified ? 'shield' : 'x'} size={14} /> {pending ? 'Processing' : verified ? 'Identity Verified' : 'Verification Failed'}
           </span>
         </div>
 
@@ -90,7 +91,7 @@ export function FaceVerificationResultPage({
           </div>
         )} */}
 
-        <div className="face-result-actions">
+        {!pending && <div className="face-result-actions">
           {verified ? (
             <button type="button" className="flow-primary" onClick={onContinue}>
               Continue to Payment <Icon name="arrow" size={18} />
@@ -105,7 +106,7 @@ export function FaceVerificationResultPage({
               </button>
             </>
           )}
-        </div>
+        </div>}
       </section>
     </div>
   )

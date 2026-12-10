@@ -6,7 +6,7 @@ import { pageRoutes, type PageId } from './config/navigation'
 import { ConvocationPassPage } from './pages/ConvocationPassPage'
 import { GuestAdditionPage } from './pages/GuestAdditionPage'
 import { IdentityVerificationPage } from './pages/IdentityVerificationPage'
-import { FaceVerificationResultPage, type FaceVerificationResult } from './pages/FaceVerificationResultPage'
+import { FaceVerificationCallbackPage } from './pages/FaceVerificationCallbackPage'
 import { FaceVerificationConsentPage } from './pages/FaceVerificationConsentPage'
 import { InstructionsPage } from './pages/InstructionsPage'
 import { NotificationsPage } from './pages/NotificationsPage'
@@ -17,13 +17,14 @@ import { PaymentPage } from './pages/PaymentPage'
 import { StudentInformationPage } from './pages/StudentInformationPage'
 import { KitDetailsPage } from './pages/KitDetailsPage'
 import { PhotoGalleryPage } from './pages/PhotoGalleryPage'
-import { LoginPage, type UserRole, type StaffTab } from './pages/LoginPage'
+import { LoginPage, type StaffTab } from './pages/LoginPage'
+import { LOGIN_RESPONSE_KEY } from './services/auth'
+import { IDVS_CALLBACK_URL } from './services/verification'
+import { useDispatch, useSelector } from 'react-redux'
+import { persistor, type AppDispatch, type RootState } from './store'
+import { loggedOut, photoCaptured, selectStudent, staffLoggedIn, studentLoggedIn, verificationReset } from './store/auth'
 import { StaffPortalPage } from './pages/StaffPortalPage'
-import type { Guest, Student } from './types/registration'
-import { STUDENT } from './config/student'
-import { DEFAULT_STAFF, type StaffMember } from './config/staff'
-import { DEFAULT_FACULTY } from './config/faculty'
-import type { FacultyMember } from './types/faculty'
+import type { Guest } from './types/registration'
 import { INITIAL_NOTIFICATIONS, type ConvocationNotification } from './types/notifications'
 import { INITIAL_QUERIES, type StudentQuery } from './types/queries'
 import type { CertificateStatus, CertificateStatusMap } from './types/certificate'
@@ -33,33 +34,7 @@ const DEFAULT_GUESTS: Guest[] = [
   { name: '', relationship: '', aadhaarNumber: '' },
 ]
 
-interface PortalSession {
-  role: UserRole
-  student: Student
-  staff: StaffMember
-  faculty: FacultyMember
-  photoUrl: string
-}
-
 const SESSION_KEY = 'convocation-portal-session'
-const readPortalSession = (): PortalSession | null => {
-  try {
-    const session = JSON.parse(window.sessionStorage.getItem(SESSION_KEY) || 'null') as PortalSession | null
-    return session && (session.role === 'student' || session.role === 'staff')
-      && session.student?.registerNumber && session.staff?.employeeId && session.faculty?.id ? session : null
-  } catch {
-    return null
-  }
-}
-
-const readVerificationResult = (search = window.location.search): FaceVerificationResult => {
-  const params = new URLSearchParams(search)
-  return {
-    status: params.get('status') === 'failed' ? 'failed' : 'success',
-    referenceId: params.get('referenceId') || '',
-    processedAt: params.get('processedAt') || '',
-  }
-}
 
 const readCertificateStatuses = (): CertificateStatusMap => {
   try {
@@ -74,22 +49,23 @@ const startFaceVerificationRedirect = (externalRefId: string) => {
   const random1 = window.crypto.randomUUID()
   const random2 = window.crypto.randomUUID()
   window.location.assign(
-    `https://demoidv-authserver.dev-quantum.necdp.com/realms/cb907b11-7d45-474b-ac68-a3c863012582/protocol/openid-connect/auth?client_id=srmtent-auth&redirect_uri=https://manikandansugu.github.io/convocation/face-verification-result&response_type=code&scope=openid%20profile%20idv_auth&state=ikEoOmGEbj2M%7CcorrelationId%3D6615778M${random1}&nonce=SlN9PinFFRVV6Lp2PLsw2a3v2yJVzM${random2}M&login_hint=externalRefId=${encodeURIComponent(externalRefId)}`,
+    `https://demoidv-authserver.dev-quantum.necdp.com/realms/cb907b11-7d45-474b-ac68-a3c863012582/protocol/openid-connect/auth?client_id=srmtent-auth&redirect_uri=${IDVS_CALLBACK_URL}&response_type=code&scope=openid%20profile%20idv_auth&state=ikEoOmGEbj2M%7CcorrelationId%3D6615778M${random1}&nonce=SlN9PinFFRVV6Lp2PLsw2a3v2yJVzM${random2}M&login_hint=externalRefId=${encodeURIComponent(externalRefId)}`,
   )
 }
 
 function App() {
   const location = useLocation()
   const navigate = useNavigate()
-  const [savedSession] = useState(readPortalSession)
-  const [isAuthenticated, setIsAuthenticated] = useState(Boolean(savedSession))
-  const [userRole, setUserRole] = useState<UserRole>(savedSession?.role || 'student')
-  const [studentInfo, setStudentInfo] = useState<Student>(savedSession?.student || STUDENT)
-  const [currentFaculty, setCurrentFaculty] = useState<FacultyMember>(savedSession?.faculty || DEFAULT_FACULTY)
-  const [currentStaff, setCurrentStaff] = useState<StaffMember>(savedSession?.staff || DEFAULT_STAFF)
+  const dispatch = useDispatch<AppDispatch>()
+  const auth = useSelector((state: RootState) => state.auth)
+  const isAuthenticated = auth.role !== null
+  const userRole = auth.role || 'student'
+  const studentInfo = useSelector(selectStudent)
+  const currentFaculty = auth.faculty
+  const currentStaff = auth.staff
   const [staffInitialTab, setStaffInitialTab] = useState<StaffTab>('instructions')
-  const [capturedPhotoUrl, setCapturedPhotoUrl] = useState<string>(savedSession?.photoUrl || '')
-  const [faceVerificationResult, setFaceVerificationResult] = useState<FaceVerificationResult>(() => readVerificationResult())
+  const capturedPhotoUrl = auth.capturedPhotoUrl
+  const setCapturedPhotoUrl = (url: string) => dispatch(photoCaptured(url))
 
   const activePage = (Object.keys(pageRoutes) as PageId[]).find((page) => pageRoutes[page] === location.pathname) || 'Instructions'
   useEffect(() => {
@@ -105,15 +81,10 @@ function App() {
   const [certificateStatuses, setCertificateStatuses] = useState<CertificateStatusMap>(readCertificateStatuses)
 
   useEffect(() => {
-    if (isAuthenticated) {
-      window.sessionStorage.setItem(SESSION_KEY, JSON.stringify({
-        role: userRole, student: studentInfo, staff: currentStaff,
-        faculty: currentFaculty, photoUrl: capturedPhotoUrl,
-      } satisfies PortalSession))
-    } else {
-      window.sessionStorage.removeItem(SESSION_KEY)
-    }
-  }, [isAuthenticated, userRole, studentInfo, currentStaff, currentFaculty, capturedPhotoUrl])
+    // The auth slice is now persisted by Redux Persist; remove superseded keys.
+    window.sessionStorage.removeItem(SESSION_KEY)
+    window.sessionStorage.removeItem(LOGIN_RESPONSE_KEY)
+  }, [])
 
   const updateCertificateStatus = (registerNumber: string, status: CertificateStatus) => {
     setCertificateStatuses((current) => {
@@ -131,13 +102,6 @@ function App() {
 
   const showVerificationResultPreview = (photoUrl: string) => {
     setCapturedPhotoUrl(photoUrl)
-    setFaceVerificationResult({
-      status: 'success',
-      referenceId: `FV-DEMO-${studentInfo.registerNumber}`,
-      processedAt: 'Just now',
-      message: 'Your live photo was successfully matched with the registered student photograph.',
-      matchScore: 98.7,
-    })
     navigateTo('Face Verification Consent')
   }
 
@@ -145,7 +109,11 @@ function App() {
     if (activePage === 'Face Verification Consent') {
       return <FaceVerificationConsentPage
         onBack={() => navigateTo('Student Information')}
-        onAgree={() => startFaceVerificationRedirect(studentInfo.netId || studentInfo.registerNumber)}
+        onAgree={async () => {
+          dispatch(verificationReset())
+          await persistor.flush()
+          startFaceVerificationRedirect(studentInfo.netId || studentInfo.registerNumber)
+        }}
       />
     }
     if (activePage === 'Instructions') {
@@ -249,23 +217,14 @@ function App() {
     }
     if (activePage === 'Face Verification Result') {
       return (
-        <FaceVerificationResultPage
-          student={studentInfo}
-          result={location.search ? readVerificationResult(location.search) : faceVerificationResult}
-          photoUrl={capturedPhotoUrl}
+        <FaceVerificationCallbackPage
           onContinue={() => {
-            setIsAuthenticated(true)
-            setUserRole('student')
             navigateTo('Payment')
           }}
           onRetry={() => {
-            setIsAuthenticated(true)
-            setUserRole('student')
-            navigateTo('ID Verification')
+            navigateTo('Face Verification Consent')
           }}
           onRaiseQuery={() => {
-            setIsAuthenticated(true)
-            setUserRole('student')
             setQueryFormOpen(true)
             navigateTo('Queries & Support')
           }}
@@ -292,8 +251,9 @@ function App() {
 
   const logout = () => {
     window.sessionStorage.removeItem(SESSION_KEY)
-    setIsAuthenticated(false)
-    setUserRole('student')
+    window.sessionStorage.removeItem(LOGIN_RESPONSE_KEY)
+    dispatch(loggedOut())
+    void persistor.flush()
     navigate('/login', { replace: true })
     setStaffInitialTab('instructions')
     setSidebarOpen(false)
@@ -400,9 +360,10 @@ function App() {
           eyebrow: 'FACIAL RECOGNITION SERVICE',
           icon: 'shield',
           status: {
-            label: faceVerificationResult.status === 'success' ? 'Verification Successful' : 'Verification Failed',
-            icon: faceVerificationResult.status === 'success' ? 'check' : 'x',
-            tone: faceVerificationResult.status === 'success' ? 'success' : 'neutral',
+            label: auth.verification.status === 'success' ? 'Verification Successful'
+              : auth.verification.status === 'failed' ? 'Verification Failed' : 'Processing Verification',
+            icon: auth.verification.status === 'success' ? 'check' : auth.verification.status === 'failed' ? 'x' : 'clock',
+            tone: auth.verification.status === 'success' ? 'success' : 'neutral',
           },
         }
       case 'Payment':
@@ -444,25 +405,13 @@ function App() {
     return (
       <LoginPage
         onLogin={(role, payload) => {
-          setUserRole(role)
-          if (payload?.faculty) setCurrentFaculty(payload.faculty)
-          if (payload?.staff) setCurrentStaff(payload.staff)
-          setStaffInitialTab(payload?.initialTab || 'instructions')
-          if (payload?.student) {
-            setStudentInfo((prev) => ({
-              ...prev,
-              name: payload.student!.name,
-              registerNumber: payload.student!.registerNumber,
-              netId: payload.student!.netId,
-              degree: payload.student!.degree,
-              program: payload.student!.program,
-              department: payload.student!.department,
-              email: payload.student!.email,
-              personalEmail: payload.student!.personalEmail,
-              mobile: payload.student!.mobile,
-            }))
+          if (role === 'student') {
+            if (!payload?.loginResponse) return
+            dispatch(studentLoggedIn(payload.loginResponse))
+          } else {
+            dispatch(staffLoggedIn({ staff: payload?.staff, faculty: payload?.faculty }))
           }
-          setIsAuthenticated(true)
+          setStaffInitialTab(payload?.initialTab || 'instructions')
           const requestedPath = (location.state as { from?: string } | null)?.from
           navigate(role === 'staff'
             ? requestedPath?.startsWith('/staff/') ? requestedPath : `/staff/${payload?.initialTab || 'instructions'}`

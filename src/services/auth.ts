@@ -1,0 +1,92 @@
+import type { Student } from '../types/registration'
+
+export const LOGIN_RESPONSE_KEY = 'convocation-login-response'
+const LOGIN_URL = 'https://campustrustapi.srmnec.com/api/convocationlogin'
+
+interface LoginProfile {
+  studentId: number
+  studentName: string
+  studentRefId: string
+  officialMailId: string | null
+  academicYear: string | null
+  address: string | null
+  studentMobileNo: string | null
+  personalEmail: string | null
+  profilePhoto: string | null
+  profilePicPath: string | null
+  photoBase64: string | null
+  [key: string]: unknown
+}
+
+export interface ConvocationLoginResponse {
+  token: string
+  refreshToken: string
+  studentInfo: {
+    success: boolean
+    statusCode: number
+    message: string
+    userDetails: {
+      userId: number
+      userName: string
+      email: string | null
+      [key: string]: unknown
+    }
+    profileDetails: LoginProfile
+    userAccess: unknown[]
+    LocationDetails: unknown[]
+  }
+}
+
+export function mapLoginStudent(response: ConvocationLoginResponse): Student {
+  const { profileDetails: profile, userDetails: user } = response.studentInfo
+  const field = (key: string) => typeof profile[key] === 'string' ? profile[key] as string : ''
+  const photo = profile.profilePicPath || profile.profilePhoto
+  const photoUrl = photo ? new URL(photo, LOGIN_URL).href
+    : profile.photoBase64 ? profile.photoBase64.startsWith('data:') ? profile.photoBase64 : `data:image/jpeg;base64,${profile.photoBase64}` : ''
+  return {
+    name: profile.studentName,
+    registerNumber: profile.studentRefId || String(profile.studentId),
+    netId: user.userName,
+    registrationId: field('registrationId'),
+    department: field('departmentName'),
+    degree: field('degreeName'),
+    program: field('programName'),
+    academicYear: profile.academicYear || '',
+    graduationYear: field('graduationYear'),
+    email: profile.officialMailId || user.email || '',
+    personalEmail: profile.personalEmail || '',
+    mobile: profile.studentMobileNo || '',
+    postalAddress: [profile.address, field('pincode') && !profile.address?.includes(field('pincode')) ? field('pincode') : ''].filter(Boolean).join(' — '),
+    communicationAddress: field('communicationAddress'),
+    photoUrl,
+  }
+}
+
+export async function loginStudent(userName: string, password: string): Promise<ConvocationLoginResponse> {
+  const controller = new AbortController()
+  const timeout = window.setTimeout(() => controller.abort(), 25000)
+  try {
+    const response = await fetch(LOGIN_URL, {
+      method: 'POST',
+      headers: { accept: '*/*', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userName: userName.trim(), password, isEncrypted: true, loginType: 1, userType: 1 }),
+      signal: controller.signal,
+    })
+    const body = await response.json().catch(() => null)
+    if (!response.ok || body?.studentInfo?.success !== true) {
+      const message = body?.studentInfo?.message || body?.message
+      throw new Error(typeof message === 'string' ? message : 'Login failed. Please check your Student ID and password.')
+    }
+    if (typeof body.token !== 'string' || !body.token || !body.studentInfo?.userDetails?.userName
+      || !body.studentInfo?.profileDetails?.studentName || !body.studentInfo?.profileDetails?.studentId) {
+      throw new Error('The login response is incomplete. Please contact support.')
+    }
+    return body as ConvocationLoginResponse
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('Login timed out. Please try again.', { cause: error })
+    if (error instanceof TypeError) throw new Error('Unable to connect to the login service. Please try again.', { cause: error })
+    throw error
+  } finally {
+    window.clearTimeout(timeout)
+  }
+}
