@@ -17,17 +17,16 @@ export function createExchangeRequest(params: CallbackParams, login: Convocation
   }
 }
 
-export function verificationOutcome(body: unknown): 'success' | 'failed' | null {
+export function verificationOutcome(
+  body: unknown
+): 'success' | 'failed' | null {
   if (!body || typeof body !== 'object') return null
+
   const record = body as Record<string, unknown>
-  const nested = [record.data, record.result, record.studentInfo, record.profileDetails]
-    .map(verificationOutcome).filter((value) => value !== null)
-  const match = record.is_matched ?? record.isMatched ?? record.matched
-  if (match === false || match === 0 || match === 'false' || record.success === false || nested.includes('failed')) return 'failed'
-  if (match === true || match === 1 || match === 'true') return 'success'
-  const status = typeof record.status === 'string' ? record.status.toLowerCase().replace(/[\s_-]/g, '') : ''
-  if (['failed', 'notmatched', 'error', 'failure'].includes(status)) return 'failed'
-  if (['success', 'matched', 'verified'].includes(status) || nested.includes('success') || record.success === true) return 'success'
+
+  if (record.onetoonematching === true) return 'success'
+  if (record.onetoonematching === false) return 'failed'
+
   return null
 }
 
