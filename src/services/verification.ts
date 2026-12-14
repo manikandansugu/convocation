@@ -24,7 +24,7 @@ export function verificationOutcome(
   if (!body || typeof body !== 'object') return null
 
   const record = body as Record<string, unknown>
-
+  console.log('Verification outcome record:IDVS --------', record)
   if (record.onetoonematching === true) return 'success'
   if (record.onetoonematching === false) return 'failed'
 
