@@ -57,13 +57,12 @@ npm run preview
 
 ## Application routes
 
-Navigation uses React Router's `BrowserRouter` with the Vite base path
-(`/convocation/`). Student pages have clean URLs such as
-`/convocation/student-information`, `/convocation/payment`, and
-`/convocation/face-verification-result`. Staff sections use
-`/convocation/staff/instructions`, `/convocation/staff/roster`,
-`/convocation/staff/counter`, and `/convocation/staff/seating`.
-Protected routes send visitors to `/convocation/login` and return them to the
+The public application URL is `https://convocation.demosrmt.com/`.
+Navigation uses React Router's `BrowserRouter` with the Vite base path `/`.
+Student pages have clean URLs such as `/student-information`, `/payment`, and
+`/face-verification-result`. Staff sections use `/staff/instructions`,
+`/staff/roster`, `/staff/counter`, and `/staff/seating`.
+Protected routes send visitors to `/login` and return them to the
 requested page after login. Student sign-in uses the convocation login API.
 Redux Persist retains the auth slice in session storage at `persist:auth`;
 `state.auth.loginResponse` contains the complete, unchanged API response,
@@ -98,9 +97,12 @@ flag precedence over a generic success envelope, and fails closed on unknown
 response shapes. Validate this mapping with the backend's real response before
 release.
 
-Production hosting must serve `/convocation/index.html` for application URLs
+Register `https://convocation.demosrmt.com/face-verification-result` as an allowed
+redirect URI in the IDVS client configuration.
+
+Production hosting must serve `/index.html` for application URLs
 that do not match a real file. For Nginx, use
-`try_files $uri $uri/ /convocation/index.html;` inside the `/convocation/`
+`try_files $uri $uri/ /index.html;` inside the `/`
 location. GitHub Pages needs an SPA fallback before clean deep links can be
 refreshed there. Vite's development and preview servers provide this fallback.
 

@@ -1,5 +1,8 @@
 import { useState } from 'react'
+import { useSelector } from 'react-redux'
 import { Icon } from '../components/ui/Icon'
+import type { RootState } from '../store'
+import { saveGuestConsent } from '../services/student'
 
 interface InstructionsPageProps {
   onStartRegistration?: () => void
@@ -8,6 +11,7 @@ interface InstructionsPageProps {
 
 export function InstructionsPage({ onStartRegistration, guestEnabled = true }: InstructionsPageProps) {
   const [guestAcknowledged, setGuestAcknowledged] = useState(false)
+  const token = useSelector((state: RootState) => state.auth.loginResponse?.token)
 
   return (
     <div className="page instructions-page prototype-page">
@@ -337,7 +341,11 @@ export function InstructionsPage({ onStartRegistration, guestEnabled = true }: I
                 <input
                   type="checkbox"
                   checked={guestAcknowledged}
-                  onChange={(event) => setGuestAcknowledged(event.target.checked)}
+                  onChange={(event) => {
+                    const checked = event.target.checked
+                    setGuestAcknowledged(checked)
+                    if (checked && token) saveGuestConsent(token)
+                  }}
                 />
                 <span>
                   <strong>Guest arrangements acknowledgement</strong>

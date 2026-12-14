@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "homepage": "https://manikandansugu.github.io/convocation/",
+  "homepage": "https://convocation.demosrmt.com/",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

@@ -1,6 +1,6 @@
 import type { ConvocationLoginResponse } from './auth'
 
-export const IDVS_CALLBACK_URL = 'https://manikandansugu.github.io/convocation/face-verification-result'
+export const IDVS_CALLBACK_URL = 'https://convocation.demosrmt.com/face-verification-result'
 export type CallbackParams = Record<string, string>
 
 export function createExchangeRequest(params: CallbackParams, login: ConvocationLoginResponse) {
