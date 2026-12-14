@@ -5,8 +5,8 @@
     <title>convocation</title>
     <script>
       // Single Page Apps for GitHub Pages (https://github.com/rafgraph/spa-github-pages)
-      // Redirects root-hosted deep links (e.g. /login) to /?/login so index.html loads.
-      var pathSegmentsToKeep = 0;
+      // Redirects deep links under /convocation/ or / to ?/<path> so index.html loads.
+      var pathSegmentsToKeep = window.location.pathname.startsWith('/convocation') ? 1 : 0;
       var l = window.location;
       l.replace(
         l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') +
