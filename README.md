@@ -91,11 +91,12 @@ the backend must provide the dataset name if the provider requires one.
 An authorization code is only submitted once per persisted attempt, including
 React Strict Mode, refreshes, and failures. An interrupted request requires a
 new camera verification rather than replaying a potentially consumed code.
-The exchange endpoint's Swagger currently has no response schema. The UI
-recognizes explicit success/match flags and status values, gives a face-mismatch
-flag precedence over a generic success envelope, and fails closed on unknown
-response shapes. Validate this mapping with the backend's real response before
-release.
+The exchange response includes `responseCode`, `responseMessage`,
+`photoSavedStatus`, `photoBase64`, and `onetoonematching`. On the result route,
+only `onetoonematching === true` shows success and Continue to Payment;
+`false` shows failure and retry actions, even if `responseCode` is `SUCCESS`.
+A missing or non-boolean match flag is treated as an unrecognized result and
+does not enable Continue to Payment.
 
 Register `https://convocation.demosrmt.com/face-verification-result` as an allowed
 redirect URI in the IDVS client configuration.

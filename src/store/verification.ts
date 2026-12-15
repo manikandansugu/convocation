@@ -29,8 +29,8 @@ export const exchangeCallback = createAsyncThunk<
     const outcome = verificationOutcome(response)
     return {
       response, status: outcome || 'failed', processedAt: new Date().toISOString(),
-      message: outcome === 'success' ? 'Your verification was completed successfully.'
-        : outcome === 'failed' ? 'Face verification was not successful. Please start a new verification.'
+      message: outcome === 'success' ? 'Your face matched the university record successfully.'
+        : outcome === 'failed' ? 'Your face did not match the university record. Please start a new verification.'
           : 'The service returned an unrecognized verification result. Please contact support.',
     }
   } catch (error) {

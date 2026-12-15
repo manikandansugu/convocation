@@ -18,13 +18,19 @@ export function createExchangeRequest(params: CallbackParams, login: Convocation
   }
 }
 
-export function verificationOutcome(
-  body: unknown
-): 'success' | 'failed' | null {
+export interface ConvocationExchangeResponse {
+  responseCode: string
+  responseMessage: string
+  photoSavedStatus: string
+  photoBase64: string
+  onetoonematching: boolean
+}
+
+export function verificationOutcome(body: unknown): 'success' | 'failed' | null {
   if (!body || typeof body !== 'object') return null
 
   const record = body as Record<string, unknown>
-  console.log('Verification outcome record:IDVS --------', record)
+  // responseCode describes fetching the photo; only the match flag verifies identity.
   if (record.onetoonematching === true) return 'success'
   if (record.onetoonematching === false) return 'failed'
 
@@ -47,9 +53,8 @@ export async function exchangeVerificationCode(params: CallbackParams, login: Co
 }
 
 export async function initiateFaceVerification(token: string, studentId: string | number, netId: string): Promise<unknown> {
-  const url = new URL(`https://campustrustapi.srmnec.com/api/initiatefaceverification/${encodeURIComponent(String(studentId))}`)
-  url.searchParams.set('netID', netId)
-  const response = await fetch(url.toString(), {
+  const url = `https://campustrustapi.srmnec.com/api/initiatefaceverification/${encodeURIComponent(String(studentId))}/${encodeURIComponent(netId)}`
+  const response = await fetch(url, {
     method: 'GET',
     headers: {
       accept: '*/*',
