@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { FaceVerificationResultPage, type FaceVerificationResult } from './FaceVerificationResultPage'
 import { selectStudent } from '../store/auth'
 import { exchangeCallback } from '../store/verification'
+import { verificationPhotoUrl } from '../services/verification'
 import type { RootState, AppDispatch } from '../store'
 
 interface Props {
@@ -41,5 +42,6 @@ export function FaceVerificationCallbackPage(props: Props) {
     status, referenceId: student.registerNumber, processedAt: verification.processedAt,
     message: status === 'pending' ? 'Please wait while we confirm your verification result.' : verification.message,
   }
-  return <FaceVerificationResultPage {...props} student={student} result={result} photoUrl={auth.capturedPhotoUrl} />
+  const responsePhotoUrl = current ? verificationPhotoUrl(verification.response) : undefined
+  return <FaceVerificationResultPage {...props} student={student} result={result} photoUrl={responsePhotoUrl || auth.capturedPhotoUrl} />
 }

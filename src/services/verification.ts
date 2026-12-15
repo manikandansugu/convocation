@@ -37,6 +37,13 @@ export function verificationOutcome(body: unknown): 'success' | 'failed' | null 
   return null
 }
 
+export function verificationPhotoUrl(body: unknown): string | undefined {
+  if (!body || typeof body !== 'object') return undefined
+  const raw = (body as Record<string, unknown>).photoBase64
+  if (typeof raw !== 'string' || !raw.trim()) return undefined
+  return raw.startsWith('data:') ? raw : `data:image/jpeg;base64,${raw}`
+}
+
 export async function exchangeVerificationCode(params: CallbackParams, login: ConvocationLoginResponse): Promise<unknown> {
   const response = await fetch('https://campustrustapi.srmnec.com/api/convocationexchangecode', {
     method: 'POST',
