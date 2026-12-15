@@ -501,6 +501,10 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
 .app-shell { background: var(--surface); }
 .sidebar {
   width: 296px;
+  height: 100vh;
+  height: 100dvh;
+  bottom: auto;
+  min-height: 0;
   padding: 28px 16px 24px;
   background: #081d35;
   box-shadow: none;
@@ -545,7 +549,8 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
   letter-spacing: 3px;
   text-transform: uppercase;
 }
-.main-nav { margin-top: 26px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: rgba(207, 221, 239, .28) transparent; }
+.sidebar > .brand, .sidebar > .staff-sidebar-station-card, .sidebar > .sidebar-footer { flex-shrink: 0; }
+.main-nav { margin-top: 26px; flex: 1 1 0%; height: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: rgba(207, 221, 239, .55) transparent; padding-bottom: 12px; }
 .nav-label {
   padding: 0 14px;
   margin-bottom: 15px;
@@ -844,9 +849,11 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
 }
 @media (max-width: 760px) {
   .sidebar { width: 280px; height: 100dvh; max-height: 100dvh; }
+  .sidebar .main-nav { flex: 1 1 0%; height: 0; min-height: 0; }
   .sidebar-footer { flex-shrink: 0; }
   .main-content { margin-left: 0; }
   .sidebar.collapsed { width: 280px; padding: 28px 16px 24px; }
+  .sidebar, .sidebar.collapsed { padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
   .main-content.sidebar-collapsed { margin-left: 0; }
   .sidebar-collapse-button { display: none; }
   .sidebar.collapsed .brand { justify-content: flex-start; padding: 2px 12px 26px; }
@@ -860,6 +867,8 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
   .sidebar.collapsed .student-card { justify-content: flex-start; margin: 0 -16px -24px; padding: 22px 22px 24px; }
   .sidebar.collapsed .profile-popup { position: absolute; left: -6px; right: -6px; bottom: 72px; width: auto; }
   .sidebar.collapsed .profile-popup::after { display: block; }
+  .sidebar .sidebar-footer .student-card { width: 100%; margin: 0; padding: 14px 4px 0; }
+  .sidebar .profile-popup { max-height: calc(100dvh - 120px); overflow-y: auto; overscroll-behavior-y: contain; }
   .topbar { height: 72px; padding: 0 18px; }
   .page { padding: 26px 18px 44px; }
   .form-section { padding: 21px 18px; }

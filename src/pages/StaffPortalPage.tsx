@@ -506,7 +506,7 @@ export function StaffPortalPage({
           <small>{staff.name} · {currentFaculty.name.split(' ').slice(0, 2).join(' ')}</small>
         </div>
 
-        <nav className="main-nav" aria-label="Staff navigation">
+        <nav className="main-nav" aria-label="Staff navigation" tabIndex={0}>
           {STAFF_NAV_ITEMS.map((item) => (
             <button
               key={item.id}

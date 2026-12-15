@@ -55,7 +55,7 @@ export function Sidebar({ activePage, isOpen, isCollapsed, student = STUDENT, on
       >
         <Icon name="chevron" size={16} />
       </button>
-      <nav className="main-nav" aria-label="Main navigation">
+      <nav className="main-nav" aria-label="Main navigation" tabIndex={0}>
         {/* <p className="nav-label">MAIN MENU</p> */}
         {navigationItems.filter((item) => guestEnabled || item.label !== 'Guest Addition').map((item) => <button key={item.label} className={activePage === item.label ? 'active' : ''} onClick={() => onNavigate(item.label)} title={isCollapsed ? item.label : undefined}><Icon name={item.icon} /><span>{item.label}</span></button>)}
       </nav>
