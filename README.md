@@ -68,7 +68,7 @@ Redux Persist retains the auth slice in session storage at `persist:auth`;
 `state.auth.loginResponse` contains the complete, unchanged API response,
 including tokens, profile, permissions and location data. Selectors map profile
 fields for display without modifying the response. Missing fields show
-“Not provided”; degree IDs are not interpreted as degree names.
+`-`; degree IDs are not interpreted as degree names.
 `PersistGate` waits for session rehydration before routing. The session survives
 refreshes and the external verification redirect in the same tab. Signing out
 clears the persisted login response. Legacy login-response storage is migrated

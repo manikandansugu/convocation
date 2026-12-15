@@ -33,7 +33,7 @@ export function StudentInformationPage({ student = STUDENT, onContinue }: Studen
           </div>
           <div className="registration-reference">
             <small>REGISTRATION ID</small>
-            <strong>{student.registrationId || 'Not provided'}</strong>
+            <strong>{student.registrationId || '-'}</strong>
           </div>
         </div>
 
@@ -41,15 +41,15 @@ export function StudentInformationPage({ student = STUDENT, onContinue }: Studen
           <div className="student-information-column academic-column">
             <div className="student-information-field">
               <span className="student-information-icon"><Icon name="cap" size={18}/></span>
-              <div><span>Degree</span><strong>{student.degree || 'Not provided'}</strong></div>
+              <div><span>Degree</span><strong>{student.degree || '-'}</strong></div>
             </div>
             <div className="student-information-field">
               <span className="student-information-icon"><Icon name="calendar" size={18}/></span>
-              <div><span>Program</span><strong>{student.program || 'Not provided'}</strong></div>
+              <div><span>Program</span><strong>{student.program || '-'}</strong></div>
             </div>
             <div className="student-information-field">
               <span className="student-information-icon"><Icon name="calendar" size={18}/></span>
-              <div><span>{student.graduationYear ? 'Graduation Year' : 'Academic Year'}</span><strong>{student.graduationYear || student.academicYear || 'Not provided'}</strong></div>
+              <div><span>{student.graduationYear ? 'Graduation Year' : 'Academic Year'}</span><strong>{student.graduationYear || student.academicYear || '-'}</strong></div>
             </div>
           </div>
 
@@ -61,11 +61,11 @@ export function StudentInformationPage({ student = STUDENT, onContinue }: Studen
                 <div className="student-information-email-list">
                   <span>
                     <small>Institutional email</small>
-                    <strong className="student-information-link">{student.email || 'Not provided'}</strong>
+                    <strong className="student-information-link">{student.email || '-'}</strong>
                   </span>
                   <span>
                     <small>Personal email</small>
-                    <strong className="student-information-link">{student.personalEmail || 'Not provided'}</strong>
+                    <strong className="student-information-link">{student.personalEmail || '-'}</strong>
                   </span>
                 </div>
               </div>
@@ -74,7 +74,7 @@ export function StudentInformationPage({ student = STUDENT, onContinue }: Studen
               <span className="student-information-icon"><Icon name="phone" size={18}/></span>
               <div>
                 <span>Phone Number</span>
-                <strong>{student.mobile || 'Not provided'}</strong>
+                <strong>{student.mobile || '-'}</strong>
               </div>
             </div>
           </div>
@@ -82,11 +82,11 @@ export function StudentInformationPage({ student = STUDENT, onContinue }: Studen
           <div className="student-information-column address-column">
             <div className="student-information-field">
               <span className="student-information-icon"><Icon name="location" size={18}/></span>
-              <div><span>Postal Address</span><strong>{student.postalAddress || 'Not provided'}</strong></div>
+              <div><span>Postal Address</span><strong>{student.postalAddress || '-'}</strong></div>
             </div>
             <div className="student-information-field">
               <span className="student-information-icon"><Icon name="location" size={18}/></span>
-              <div><span>Communication Address</span><strong>{student.communicationAddress || 'Not provided'}</strong></div>
+              <div><span>Communication Address</span><strong>{student.communicationAddress || '-'}</strong></div>
             </div>
           </div>
         </div>
