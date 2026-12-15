@@ -29,7 +29,7 @@ export function StudentInformationPage({ student = STUDENT, onContinue }: Studen
           </div>
           <div>
             <h3>{student.name}</h3>
-            <span>{student.registerNumber}</span>
+            <span>{student.userRefId ?? '-'}</span>
           </div>
           <div className="registration-reference">
             <small>REGISTRATION ID</small>

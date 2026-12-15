@@ -28,6 +28,7 @@ export interface ConvocationLoginResponse {
     userDetails: {
       userId: number
       userName: string
+      userRefId?: number | string | null
       email: string | null
       [key: string]: unknown
     }
@@ -45,6 +46,7 @@ export function mapLoginStudent(response: ConvocationLoginResponse): Student {
     : profile.photoBase64 ? profile.photoBase64.startsWith('data:') ? profile.photoBase64 : `data:image/jpeg;base64,${profile.photoBase64}` : ''
   return {
     name: profile.studentName,
+    userRefId: user.userRefId,
     registerNumber: profile.studentRefId || String(profile.studentId),
     netId: user.userName,
     registrationId: field('registrationId'),
