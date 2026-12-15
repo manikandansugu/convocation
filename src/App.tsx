@@ -281,7 +281,7 @@ function App() {
           subtitle: 'Read the essential procedures and important information carefully before attending the Graduation Day ceremony.',
           eyebrow: 'GRADUATION DAY 2026',
           icon: 'file',
-          status: { label: '29 Nov 2026 · 11:00 AM', icon: 'calendar', tone: 'info' },
+          status: { label: '27 Nov 2026 · 11:00 AM', icon: 'calendar', tone: 'info' },
         }
       case 'Notifications':
         return {

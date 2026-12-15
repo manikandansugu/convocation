@@ -9,7 +9,7 @@ export function StaffInstructionsPage({ guestEnabled = true }: { guestEnabled?: 
           <span><Icon name="calendar" size={22} /></span>
           <div>
             <small>CEREMONY DATE</small>
-            <strong>29 November 2026</strong>
+            <strong>27 November 2026</strong>
           </div>
         </div>
         <div>

@@ -22,7 +22,7 @@ export function InstructionsPage({ onStartRegistration, guestEnabled = true }: I
           <span><Icon name="calendar" size={22} /></span>
           <div>
             <small>CEREMONY DATE</small>
-            <strong>29 November 2026</strong>
+            <strong>27 November 2026</strong>
           </div>
         </div>
         <div>

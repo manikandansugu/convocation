@@ -545,7 +545,7 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
   letter-spacing: 3px;
   text-transform: uppercase;
 }
-.main-nav { margin-top: 26px; }
+.main-nav { margin-top: 26px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: rgba(207, 221, 239, .28) transparent; }
 .nav-label {
   padding: 0 14px;
   margin-bottom: 15px;
@@ -620,7 +620,7 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
 .sidebar.collapsed .staff-sidebar-station-card { display: none; }
 .sidebar.collapsed .sidebar-collapse-button { right: -18px; }
 .sidebar.collapsed .sidebar-collapse-button .icon { transform: none; }
-.sidebar.collapsed .main-nav { margin-top: 26px; }
+.sidebar.collapsed .main-nav { margin-top: 26px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: rgba(207, 221, 239, .28) transparent; }
 .sidebar.collapsed .main-nav button { justify-content: center; gap: 0; padding-inline: 0; }
 .sidebar.collapsed .main-nav button.active { box-shadow: inset 3px 0 #69a4ff; }
 .sidebar.collapsed .student-card { justify-content: center; margin-inline: -12px; padding-inline: 0; }
@@ -843,14 +843,15 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
   .registration-layout, .payment-layout { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
-  .sidebar { width: 280px; }
+  .sidebar { width: 280px; height: 100dvh; max-height: 100dvh; }
+  .sidebar-footer { flex-shrink: 0; }
   .main-content { margin-left: 0; }
   .sidebar.collapsed { width: 280px; padding: 28px 16px 24px; }
   .main-content.sidebar-collapsed { margin-left: 0; }
   .sidebar-collapse-button { display: none; }
   .sidebar.collapsed .brand { justify-content: flex-start; padding: 2px 12px 26px; }
   .sidebar.collapsed .brand-copy { display: flex; }
-  .sidebar.collapsed .main-nav { margin-top: 26px; }
+  .sidebar.collapsed .main-nav { margin-top: 26px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: rgba(207, 221, 239, .28) transparent; }
   .sidebar.collapsed .main-nav button { justify-content: flex-start; gap: 14px; padding: 0 13px; }
   .sidebar.collapsed .main-nav button span,
   .sidebar.collapsed .student-card > div:nth-child(2),
