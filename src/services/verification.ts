@@ -45,3 +45,23 @@ export async function exchangeVerificationCode(params: CallbackParams, login: Co
   }
   return body
 }
+
+export async function initiateFaceVerification(token: string, studentId: string | number, netId: string): Promise<unknown> {
+  const url = new URL(`https://campustrustapi.srmnec.com/api/initiatefaceverification/${encodeURIComponent(String(studentId))}`)
+  url.searchParams.set('netID', netId)
+  const response = await fetch(url.toString(), {
+    method: 'GET',
+    headers: {
+      accept: '*/*',
+      Authorization: `Bearer ${token}`,
+    },
+    signal: AbortSignal.timeout(30000),
+  })
+  const body: unknown = await response.json().catch(() => null)
+  if (!response.ok) {
+    throw new Error(response.status === 401
+      ? 'Your login session has expired. Please sign in and start verification again.'
+      : 'Unable to initiate face verification. Please try again.')
+  }
+  return body
+}

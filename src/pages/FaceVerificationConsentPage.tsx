@@ -1,14 +1,41 @@
 import { useState } from 'react'
+import { useSelector } from 'react-redux'
 import { Icon } from '../components/ui/Icon'
+import { initiateFaceVerification } from '../services/verification'
+import type { RootState } from '../store'
 
 interface FaceVerificationConsentPageProps {
-  onAgree: () => void
+  onAgree: (idvsUrl: string | null) => void | Promise<void>
   onBack: () => void
 }
 
 export function FaceVerificationConsentPage({ onAgree, onBack }: FaceVerificationConsentPageProps) {
   const [consented, setConsented] = useState(false)
+  const [idvsUrl, setIdvsUrl] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const token = useSelector((state: RootState) => state.auth.loginResponse?.token)
+  const studentId = useSelector((state: RootState) => state.auth.loginResponse?.studentInfo.profileDetails.studentId)
+  const netId = useSelector((state: RootState) => state.auth.loginResponse?.studentInfo.userDetails.userName)
 
+  const handleConsentChange = async (checked: boolean) => {
+    setConsented(checked)
+    if (checked && token && studentId && netId) {
+      setLoading(true)
+      try {
+        const response = (await initiateFaceVerification(token, studentId, netId)) as { authorizationUrl?: string } | null
+        console.log('Face verification initiation response:', response)
+        setIdvsUrl(response?.authorizationUrl || null)
+        return response
+      } catch {
+        // Initiation error does not break the consent checkbox UI.
+      } finally {
+        setLoading(false)
+      }
+    }
+    return null
+  }
+
+  console.log('Face verification initiation URL:', idvsUrl)
   return (
     <div className="page prototype-page face-consent-page">
       <section className="panel face-consent-card" aria-labelledby="face-consent-title">
@@ -45,14 +72,14 @@ export function FaceVerificationConsentPage({ onAgree, onBack }: FaceVerificatio
         </div>
         <div>
           <label className="face-consent-checkbox">
-            <input type="checkbox" checked={consented} required onChange={(event) => setConsented(event.target.checked)} />
+            <input type="checkbox" checked={consented} required onChange={(event) => handleConsentChange(event.target.checked)} />
             <span>I have read the above and I consent to the capture and verification of my face for convocation registration.</span>
           </label>
           <div className="face-consent-actions">
             <button type="button" className="secondary-button" onClick={onBack}>Back</button>
-            <button type="button" className="flow-primary" disabled={!consented} onClick={() => {
-              if (!consented) return
-              onAgree()
+            <button type="button" className="flow-primary" disabled={!consented || loading} onClick={() => {
+              if (!consented || loading) return
+              onAgree(idvsUrl)
             }}>
               Agree &amp; Continue Camera <Icon name="arrow" size={18} />
             </button>

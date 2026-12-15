@@ -12,6 +12,7 @@ interface InstructionsPageProps {
 export function InstructionsPage({ onStartRegistration, guestEnabled = true }: InstructionsPageProps) {
   const [guestAcknowledged, setGuestAcknowledged] = useState(false)
   const token = useSelector((state: RootState) => state.auth.loginResponse?.token)
+  const studentId = useSelector((state: RootState) => state.auth.loginResponse?.studentInfo.profileDetails.studentId)
 
   return (
     <div className="page instructions-page prototype-page">
@@ -344,7 +345,7 @@ export function InstructionsPage({ onStartRegistration, guestEnabled = true }: I
                   onChange={(event) => {
                     const checked = event.target.checked
                     setGuestAcknowledged(checked)
-                    if (checked && token) saveGuestConsent(token)
+                    if (checked && token) saveGuestConsent(token,studentId?.toString() || '')
                   }}
                 />
                 <span>

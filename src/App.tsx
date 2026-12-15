@@ -19,7 +19,7 @@ import { KitDetailsPage } from './pages/KitDetailsPage'
 import { PhotoGalleryPage } from './pages/PhotoGalleryPage'
 import { LoginPage, type StaffTab } from './pages/LoginPage'
 import { LOGIN_RESPONSE_KEY } from './services/auth'
-import { IDVS_CALLBACK_URL } from './services/verification'
+// import { IDVS_CALLBACK_URL } from './services/verification'
 import { useDispatch, useSelector } from 'react-redux'
 import { persistor, type AppDispatch, type RootState } from './store'
 import { loggedOut, photoCaptured, selectStudent, staffLoggedIn, studentLoggedIn, verificationReset } from './store/auth'
@@ -44,13 +44,18 @@ const readCertificateStatuses = (): CertificateStatusMap => {
   }
 }
 
-const startFaceVerificationRedirect = (externalRefId: string) => {
+const startFaceVerificationRedirect = (idvsUrl: string | null) => {
   // A verification attempt needs fresh transaction values, including retries.
-  const random1 = window.crypto.randomUUID()
-  const random2 = window.crypto.randomUUID()
-  window.location.assign(
-    `https://demoidv-authserver.dev-quantum.necdp.com/realms/cb907b11-7d45-474b-ac68-a3c863012582/protocol/openid-connect/auth?client_id=srmtent-auth&redirect_uri=${IDVS_CALLBACK_URL}&response_type=code&scope=openid%20profile%20idv_auth&state=ikEoOmGEbj2M%7CcorrelationId%3D6615778M${random1}&nonce=SlN9PinFFRVV6Lp2PLsw2a3v2yJVzM${random2}M&login_hint=externalRefId=${encodeURIComponent(externalRefId)}`,
-  )
+  // const random1 = window.crypto.randomUUID()
+  // const random2 = window.crypto.randomUUID()
+  // window.location.assign(
+  //   `https://demoidv-authserver.dev-quantum.necdp.com/realms/cb907b11-7d45-474b-ac68-a3c863012582/protocol/openid-connect/auth?client_id=srmtent-auth&redirect_uri=${IDVS_CALLBACK_URL}&response_type=code&scope=openid%20profile%20idv_auth&state=ikEoOmGEbj2M%7CcorrelationId%3D6615778M${random1}&nonce=SlN9PinFFRVV6Lp2PLsw2a3v2yJVzM${random2}M&login_hint=externalRefId=${encodeURIComponent(externalRefId)}`,
+  // )
+  if (!idvsUrl) {
+    console.error('Face verification initiation URL is null or undefined. Cannot redirect to IDVS.')
+    return
+  }
+  window.location.assign(idvsUrl || "")
 }
 
 function App() {
@@ -109,10 +114,11 @@ function App() {
     if (activePage === 'Face Verification Consent') {
       return <FaceVerificationConsentPage
         onBack={() => navigateTo('Student Information')}
-        onAgree={async () => {
+        onAgree={async (idvsUrl: string | null) => {
           dispatch(verificationReset())
           await persistor.flush()
-          startFaceVerificationRedirect(studentInfo.netId || studentInfo.registerNumber)
+          // startFaceVerificationRedirect(studentInfo.netId || studentInfo.registerNumber)
+          startFaceVerificationRedirect(idvsUrl)
         }}
       />
     }
