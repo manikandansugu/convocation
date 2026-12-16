@@ -3,23 +3,22 @@ import { Icon } from '../components/ui/Icon'
 import { REGISTRATION_AMOUNT } from '../config/student'
 import type { Guest } from '../types/registration'
 
-const MAX_GUESTS = 1
+const DEFAULT_MAX_GUESTS = 1
+
+const buildGuestSlots = (initialGuests: Guest[], count: number): Guest[] =>
+  Array.from({ length: count }, (_, index) => initialGuests[index] || { name: '', relationship: '', aadhaarNumber: '' })
 
 interface GuestAdditionPageProps {
   initialGuests: Guest[]
+  maxGuests?: number
   onBack: () => void
   onContinue: (guests: Guest[]) => void
   studentRegisterNumber?: string
 }
 
-export function GuestAdditionPage({ initialGuests, onBack, onContinue, studentRegisterNumber = 'current-student' }: GuestAdditionPageProps) {
+export function GuestAdditionPage({ initialGuests, maxGuests = DEFAULT_MAX_GUESTS, onBack, onContinue, studentRegisterNumber = 'current-student' }: GuestAdditionPageProps) {
   const disclaimerStorageKey = `convocation-guest-disclaimer-${studentRegisterNumber}`
-  const [guests, setGuests] = useState<Guest[]>(() => {
-    if (initialGuests && initialGuests.length > 0) {
-      return initialGuests.slice(0, MAX_GUESTS)
-    }
-    return [{ name: '', relationship: '', aadhaarNumber: '' }]
-  })
+  const [guests, setGuests] = useState<Guest[]>(() => buildGuestSlots(initialGuests || [], maxGuests))
   const [documentPreviews, setDocumentPreviews] = useState<Record<number, { front?: string; back?: string }>>({})
   const [extractingGuest, setExtractingGuest] = useState<number | null>(null)
   const [disclaimerAccepted, setDisclaimerAccepted] = useState(() => window.localStorage.getItem(disclaimerStorageKey) === 'true')
@@ -84,7 +83,7 @@ export function GuestAdditionPage({ initialGuests, onBack, onContinue, studentRe
 
       <form className="panel guest-addition-card" onSubmit={(event) => { event.preventDefault(); if (disclaimerAccepted) onContinue(guests) }}>
         <header><div><p className="eyebrow">GUEST INFORMATION</p><h2>Who is joining you?</h2></div></header>
-        <div className="guest-payment-note"><Icon name="check" size={17}/><div><strong>Payment completed — ₹{REGISTRATION_AMOUNT.toLocaleString('en-IN')}</strong><span>One guest pass is included in your registration. No additional payment is required.</span></div></div>
+        <div className="guest-payment-note"><Icon name="check" size={17}/><div><strong>Payment completed — ₹{REGISTRATION_AMOUNT.toLocaleString('en-IN')}</strong><span>{maxGuests === 1 ? 'One guest pass is included in your registration. No additional payment is required.' : `${maxGuests} guest passes are included in your registration. No additional payment is required.`}</span></div></div>
         {guests.length === 0 ? <div className="empty-guest-state"><Icon name="user" size={32}/><strong>No guests added</strong><span>You can continue and generate only your student pass.</span></div> :
           <div className="guest-form-list">
             {guests.map((guest, index) => <section className="guest-person-card" key={index}>

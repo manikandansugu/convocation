@@ -38,6 +38,18 @@ export interface ConvocationLoginResponse {
   }
 }
 
+export function getLoginGuestCount(response: ConvocationLoginResponse | null): number | null {
+  if (!response) return null
+  const raw =
+    response.studentInfo.profileDetails.guest_count ??
+    response.studentInfo.userDetails.guest_count ??
+    (response.studentInfo as Record<string, unknown>).guest_count ??
+    (response as unknown as Record<string, unknown>).guest_count
+  if (raw === null || raw === undefined || raw === '') return null
+  const parsed = Number(raw)
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : null
+}
+
 export function mapLoginStudent(response: ConvocationLoginResponse): Student {
   const { profileDetails: profile, userDetails: user } = response.studentInfo
   const field = (key: string) => typeof profile[key] === 'string' ? profile[key] as string : ''

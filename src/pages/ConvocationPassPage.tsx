@@ -1,9 +1,12 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
+import { useSelector } from 'react-redux'
 import { toPng } from 'html-to-image'
 import JSZip from 'jszip'
 import { QRCodeSVG } from 'qrcode.react'
 import { Icon } from '../components/ui/Icon'
 import { REGISTRATION_ID, STUDENT } from '../config/student'
+import { generateConvocationStudentPass, type ConvocationStudentPassRecord } from '../services/student'
+import type { RootState } from '../store'
 import type { Guest, Student } from '../types/registration'
 import studentPhoto from '../assets/aadhithya-raj.jpg'
 import guestPhoto from '../assets/guest-male-portrait.png'
@@ -30,23 +33,40 @@ interface PersonPassProps {
   photoUrl?: string
   student: Student
   guests: Guest[]
+  guestCount?: number
+  registrationNo?: string
+  passData?: ConvocationStudentPassRecord | null
   onDownload: (elementId: string, personName: string) => Promise<void>
   guestEnabled: boolean
 }
 
-function PersonPass({ name, label, relationship, index, photoUrl, student, guests, onDownload, guestEnabled }: PersonPassProps) {
-  const passId = index === 0 ? REGISTRATION_ID : REGISTRATION_ID + '-G' + index
+function PersonPass({ name, label, relationship, index, photoUrl, student, guests, guestCount, registrationNo, passData, onDownload, guestEnabled }: PersonPassProps) {
+  const basePassId = registrationNo || REGISTRATION_ID
+  const passId = index === 0 ? basePassId : `${basePassId}-G${index}`
   const elementId = 'convocation-pass-' + index
   const isPrimaryStudent = index === 0
 
   const activePhoto = photoUrl || student.photoUrl || studentPhoto
-  const seatId = student.seatNumber || 'A-25'
-  const guestHallNumber = 'Hall 01'
-  const parkingVenue = isPrimaryStudent ? student.parkingVenue || 'Parking Zone P1' : 'Parking Zone P2'
-  const lunchVenue = student.lunchVenue || 'Food Court 02'
-  const attendeeRegistration = isPrimaryStudent ? student.registerNumber : passId
+  const apiSeat = passData ? (passData.stud_seat_no || (passData.seat_id != null ? String(passData.seat_id) : '')) : undefined
+  const seatValue = passData ? apiSeat : (student.seatNumber || 'A-25')
+  const kitCounterValue = passData ? (passData.kit_counter || '') : (student.kitCounter || 'Counter 04 (Ground Floor)')
+  const parkingVenueValue = passData ? (passData.parking_venue || '') : (isPrimaryStudent ? student.parkingVenue || 'Parking Zone P1' : 'Parking Zone P2')
+  const lunchVenueValue = passData ? (passData.lunch_venue || '') : (student.lunchVenue || 'Food Court 02')
+
+  const footerItems = [
+    ...(isPrimaryStudent
+      ? (seatValue ? [{ label: 'SEAT NUMBER', value: seatValue }] : [])
+      : (!passData ? [{ label: 'HALL NUMBER', value: 'Hall 01' }] : [])),
+    ...(kitCounterValue ? [{ label: 'KIT COUNTER', value: kitCounterValue }] : []),
+    ...(parkingVenueValue ? [{ label: 'PARKING VENUE', value: parkingVenueValue }] : []),
+    ...(lunchVenueValue ? [{ label: 'LUNCH VENUE', value: lunchVenueValue }] : []),
+  ]
+  const attendeeRegistration = isPrimaryStudent ? (registrationNo || student.registerNumber) : passId
+  const programLabel = student.program && student.degree && student.program.toUpperCase().startsWith(student.degree.toUpperCase())
+    ? student.program
+    : `${student.degree} — ${student.program || 'Business Administration'}`
   const attendeeProgramOrRelation = isPrimaryStudent
-    ? `${student.degree} — ${student.program || 'Business Administration'}`
+    ? programLabel
     : relationship || 'Registered Guest'
 
   return (
@@ -86,7 +106,7 @@ function PersonPass({ name, label, relationship, index, photoUrl, student, guest
               </div>
               {guestEnabled && <div className="ceremonial-detail">
                 <span>ACCOMPANYING GUEST(S)</span>
-                <strong>{isPrimaryStudent ? guests.length : '—'}</strong>
+                <strong>{isPrimaryStudent ? (guestCount ?? guests.length) : '—'}</strong>
               </div>}
               <div className="ceremonial-detail">
                 <span>DATE</span>
@@ -106,24 +126,19 @@ function PersonPass({ name, label, relationship, index, photoUrl, student, guest
             </aside>
           </div>
 
-          <footer className="ceremonial-pass-footer">
-            <div>
-              <span>{isPrimaryStudent ? 'SEAT NUMBER' : 'HALL NUMBER'}</span>
-              <strong>{isPrimaryStudent ? seatId : guestHallNumber}</strong>
-            </div>
-            <div>
-              <span>KIT COUNTER</span>
-              <strong>{student.kitCounter || 'Counter 04 (Ground Floor)'}</strong>
-            </div>
-            <div>
-              <span>PARKING VENUE</span>
-              <strong>{parkingVenue}</strong>
-            </div>
-            <div>
-              <span>LUNCH VENUE</span>
-              <strong>{lunchVenue}</strong>
-            </div>
-          </footer>
+          {footerItems.length > 0 && (
+            <footer
+              className="ceremonial-pass-footer"
+              style={{ gridTemplateColumns: `repeat(${footerItems.length}, minmax(0, 1fr))` }}
+            >
+              {footerItems.map((item) => (
+                <div key={item.label}>
+                  <span>{item.label}</span>
+                  <strong>{item.value}</strong>
+                </div>
+              ))}
+            </footer>
+          )}
         </div>
       </article>
 
@@ -425,6 +440,48 @@ export function GraduationDayLifecyclePanel({ onNavigateToSeating, onNavigateToM
 
 export function ConvocationPassPage({ guests, photoUrl, student = STUDENT, guestEnabled = true }: ConvocationPassPageProps) {
   const [downloadStatus, setDownloadStatus] = useState<'idle' | 'working' | 'error'>('idle')
+  const [passData, setPassData] = useState<ConvocationStudentPassRecord | null>(null)
+  const token = useSelector((state: RootState) => state.auth.loginResponse?.token)
+  const studentId = useSelector((state: RootState) => state.auth.loginResponse?.studentInfo.profileDetails.studentId)
+
+  useEffect(() => {
+    if (!token || !studentId) return
+    let cancelled = false
+    generateConvocationStudentPass(token, studentId)
+      .then((record) => {
+        if (!cancelled && record) setPassData(record)
+      })
+      .catch(() => {
+        // Keep fallback student/guest details if the pass API fails.
+      })
+    return () => { cancelled = true }
+  }, [token, studentId])
+
+  const activeStudent: Student = passData
+    ? {
+        ...student,
+        name: passData.student_name || student.name,
+        registrationId: passData.stud_convoc_reg_no || student.registrationId,
+        degree: passData.stud_degree || student.degree,
+        program: passData.stud_program || student.program,
+        academicYear: passData.academic_year || student.academicYear,
+        email: passData.officialmail_id || student.email,
+        personalEmail: passData.personal_email || student.personalEmail,
+        mobile: passData.mobile_no || student.mobile,
+        seatNumber: passData.stud_seat_no || (passData.seat_id != null ? String(passData.seat_id) : student.seatNumber),
+      }
+    : student
+
+  const activeGuests: Guest[] = passData?.student_guest_details?.length
+    ? passData.student_guest_details.map((guest) => ({
+        name: guest.guest_name || guest.name || 'Guest',
+        relationship: guest.relationship || guest.relation || 'Registered Guest',
+        aadhaarNumber: guest.aadhar_no || guest.aadhaar_no || guest.aadhaarNumber || '',
+      }))
+    : guests
+
+  const activeGuestCount = passData?.guest_count ?? activeGuests.length
+  const activeRegistrationNo = passData?.stud_convoc_reg_no || undefined
 
   const filenameFor = (personName: string) =>
     personName.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-graduation-pass.png'
@@ -504,8 +561,8 @@ export function ConvocationPassPage({ guests, photoUrl, student = STUDENT, guest
     try {
       setDownloadStatus('working')
       const archive = new JSZip()
-      const people = [{ name: student.name, elementId: 'convocation-pass-0' }].concat(
-        guests.map((guest, index) => ({ name: guest.name, elementId: 'convocation-pass-' + (index + 1) })),
+      const people = [{ name: activeStudent.name, elementId: 'convocation-pass-0' }].concat(
+        activeGuests.map((guest, index) => ({ name: guest.name, elementId: 'convocation-pass-' + (index + 1) })),
       )
       for (const person of people) {
         const image = await renderPass(person.elementId)
@@ -547,12 +604,15 @@ export function ConvocationPassPage({ guests, photoUrl, student = STUDENT, guest
         </div>
         <div className="passes-row student-pass-row">
           <PersonPass
-            name={student.name}
+            name={activeStudent.name}
             label="GRADUATE PASS"
             index={0}
             photoUrl={photoUrl}
-            student={student}
-            guests={guests}
+            student={activeStudent}
+            guests={activeGuests}
+            guestCount={activeGuestCount}
+            registrationNo={activeRegistrationNo}
+            passData={passData}
             guestEnabled={guestEnabled}
             onDownload={downloadPass}
           />
@@ -563,17 +623,19 @@ export function ConvocationPassPage({ guests, photoUrl, student = STUDENT, guest
         <div className="pass-group-heading">
           <div><h2>Guest Pass</h2></div>
         </div>
-        {guests.length ? (
+        {activeGuests.length ? (
           <div className="passes-row guest-pass-row">
-            {guests.map((guest, index) => (
+            {activeGuests.map((guest, index) => (
               <PersonPass
                 key={index}
                 name={guest.name}
                 relationship={guest.relationship}
                 label={'GUEST ' + (index + 1)}
                 index={index + 1}
-                student={student}
-                guests={guests}
+                student={activeStudent}
+                guests={activeGuests}
+                registrationNo={activeRegistrationNo}
+                passData={passData}
                 guestEnabled={guestEnabled}
                 onDownload={downloadPass}
               />

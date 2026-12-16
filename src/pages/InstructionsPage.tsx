@@ -11,8 +11,15 @@ interface InstructionsPageProps {
 
 export function InstructionsPage({ onStartRegistration, guestEnabled = true }: InstructionsPageProps) {
   const [guestAcknowledged, setGuestAcknowledged] = useState(false)
-  const token = useSelector((state: RootState) => state.auth.loginResponse?.token)
-  const studentId = useSelector((state: RootState) => state.auth.loginResponse?.studentInfo.profileDetails.studentId)
+  const loginResponse = useSelector((state: RootState) => state.auth.loginResponse)
+  const token = loginResponse?.token
+  const studentId = loginResponse?.studentInfo.profileDetails.studentId
+  const isGuestConsentGiven = (
+    loginResponse?.studentInfo.profileDetails.is_guest_consent ??
+    loginResponse?.studentInfo.userDetails.is_guest_consent ??
+    (loginResponse?.studentInfo as Record<string, unknown> | undefined)?.is_guest_consent ??
+    (loginResponse as Record<string, unknown> | null)?.is_guest_consent
+  ) === true
 
   return (
     <div className="page instructions-page prototype-page">
@@ -336,33 +343,33 @@ export function InstructionsPage({ onStartRegistration, guestEnabled = true }: I
       {/* Footer Navigation Action */}
       {onStartRegistration && (
         <>
-          {guestEnabled && (
-            <section className={`instructions-guest-acknowledgement ${guestAcknowledged ? 'accepted' : ''}`}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={guestAcknowledged}
-                  onChange={(event) => {
-                    const checked = event.target.checked
-                    setGuestAcknowledged(checked)
-                    if (checked && token) saveGuestConsent(token,studentId?.toString() || '')
-                  }}
-                />
-                <span>
-                  <strong>Guest arrangements acknowledgement</strong>
-                  <small>
-                    I understand and agree that the university will not provide accommodation, food, or refreshments for guests. I must make my own arrangements for any accompanying guest.
-                  </small>
-                </span>
-              </label>
-            </section>
-          )}
+          <section className={`instructions-guest-acknowledgement ${isGuestConsentGiven || guestAcknowledged ? 'accepted' : ''}`}>
+            <label style={isGuestConsentGiven ? { cursor: 'not-allowed', opacity: 0.75 } : undefined}>
+              <input
+                type="checkbox"
+                checked={isGuestConsentGiven || guestAcknowledged}
+                disabled={isGuestConsentGiven}
+                onChange={(event) => {
+                  if (isGuestConsentGiven) return
+                  const checked = event.target.checked
+                  setGuestAcknowledged(checked)
+                  if (checked && token) saveGuestConsent(token,studentId?.toString() || '')
+                }}
+              />
+              <span>
+                <strong>Guest arrangements acknowledgement</strong>
+                <small>
+                  I understand and agree that the university will not provide accommodation, food, or refreshments for guests. I must make my own arrangements for any accompanying guest.
+                </small>
+              </span>
+            </label>
+          </section>
           <div className="instructions-actions">
             <button
               type="button"
               className="flow-primary"
               onClick={onStartRegistration}
-              disabled={guestEnabled && !guestAcknowledged}
+              disabled={!isGuestConsentGiven && !guestAcknowledged}
             >
               View Registration Details <Icon name="arrow" size={18} />
             </button>

@@ -18,7 +18,7 @@ import { StudentInformationPage } from './pages/StudentInformationPage'
 import { KitDetailsPage } from './pages/KitDetailsPage'
 import { PhotoGalleryPage } from './pages/PhotoGalleryPage'
 import { LoginPage, type StaffTab } from './pages/LoginPage'
-import { LOGIN_RESPONSE_KEY } from './services/auth'
+import { getLoginGuestCount, LOGIN_RESPONSE_KEY } from './services/auth'
 // import { IDVS_CALLBACK_URL } from './services/verification'
 import { useDispatch, useSelector } from 'react-redux'
 import { persistor, type AppDispatch, type RootState } from './store'
@@ -79,7 +79,11 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [guests, setGuests] = useState<Guest[]>(DEFAULT_GUESTS)
-  const [guestEnabled, setGuestEnabled] = useState(() => window.localStorage.getItem('convocation-guest-enabled') !== 'false')
+  const loginGuestCount = getLoginGuestCount(auth.loginResponse)
+  const guestEnabled = loginGuestCount !== null
+    ? loginGuestCount > 0
+    : window.localStorage.getItem('convocation-guest-enabled') !== 'false'
+  const maxGuestsAllowed = loginGuestCount && loginGuestCount > 0 ? loginGuestCount : 1
   const [notifications, setNotifications] = useState<ConvocationNotification[]>(INITIAL_NOTIFICATIONS)
   const [queries, setQueries] = useState<StudentQuery[]>(INITIAL_QUERIES)
   const [queryFormOpen, setQueryFormOpen] = useState(false)
@@ -241,7 +245,7 @@ function App() {
       return <PaymentPage onBack={() => navigateTo('ID Verification')} onSuccess={() => navigateTo(guestEnabled ? 'Guest Addition' : 'Convocation Pass')} />
     }
     if (activePage === 'Guest Addition') {
-      return <GuestAdditionPage studentRegisterNumber={studentInfo.registerNumber} initialGuests={guests} onBack={() => navigateTo('Payment')} onContinue={(updatedGuests) => { setGuests(updatedGuests); navigateTo('Convocation Pass') }} />
+      return <GuestAdditionPage key={maxGuestsAllowed} studentRegisterNumber={studentInfo.registerNumber} initialGuests={guests} maxGuests={maxGuestsAllowed} onBack={() => navigateTo('Payment')} onContinue={(updatedGuests) => { setGuests(updatedGuests); navigateTo('Convocation Pass') }} />
     }
     return (
       <ConvocationPassPage
@@ -264,12 +268,6 @@ function App() {
     setStaffInitialTab('instructions')
     setSidebarOpen(false)
     setSidebarCollapsed(false)
-  }
-
-  const updateGuestAccess = (enabled: boolean) => {
-    setGuestEnabled(enabled)
-    window.localStorage.setItem('convocation-guest-enabled', String(enabled))
-    if (!enabled && activePage === 'Guest Addition') navigateTo('Convocation Pass')
   }
 
   const unreadNotificationCount = notifications.filter((notification) => !notification.read).length
@@ -458,7 +456,6 @@ function App() {
         onNavigate={navigateTo}
         onLogout={logout}
         guestEnabled={guestEnabled}
-        onGuestEnabledChange={updateGuestAccess}
       />
       <main className={`main-content ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
         <Header

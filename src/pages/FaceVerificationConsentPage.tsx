@@ -73,7 +73,7 @@ export function FaceVerificationConsentPage({ onAgree, onBack }: FaceVerificatio
         <div>
           <label className="face-consent-checkbox">
             <input type="checkbox" checked={consented} required onChange={(event) => handleConsentChange(event.target.checked)} />
-            <span>I have read the above and I consent to the capture and verification of my face for convocation registration.</span>
+            <span>I have read and understood the above information, and I hereby consent to the capture and verification of my facial image solely for the purpose of convocation registration.</span>
           </label>
           <div className="face-consent-actions">
             <button type="button" className="secondary-button" onClick={onBack}>Back</button>
