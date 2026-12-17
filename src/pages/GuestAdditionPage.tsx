@@ -46,6 +46,7 @@ export function GuestAdditionPage({ initialGuests, maxGuests = DEFAULT_MAX_GUEST
   }
 
   const updateDisclaimerAcceptance = (accepted: boolean) => {
+    if (disclaimerAccepted) return
     setDisclaimerAccepted(accepted)
     window.localStorage.setItem(disclaimerStorageKey, String(accepted))
     if (accepted) {
@@ -122,7 +123,7 @@ export function GuestAdditionPage({ initialGuests, maxGuests = DEFAULT_MAX_GUEST
                       {documentPreviews[index]?.back && <button type="button" className="remove-aadhaar" onClick={() => removeAadhaar(index, 'back')}>Remove</button>}
                     </div>
                   </div>
-                  <label className="aadhaar-number-field"><span>Aadhaar number <b>*</b></span><div><input value={guest.aadhaarNumber} onChange={(event) => updateGuest(index, 'aadhaarNumber', event.target.value.replace(/\D/g, '').slice(0, 12))} placeholder="Enter 12-digit Aadhaar number" inputMode="numeric" pattern="[0-9]{12}" maxLength={12} required/></div></label>
+                  <label className="aadhaar-number-field"><span>Aadhaar number <b>*</b></span><div><input value={guest.aadhaarNumber.replace(/\D/g, '').slice(0, 12).match(/.{1,4}/g)?.join(' ') || ''} onChange={(event) => updateGuest(index, 'aadhaarNumber', event.target.value.replace(/\D/g, '').slice(0, 12))} placeholder="5635 5362 8373" inputMode="numeric" pattern="[0-9]{4} [0-9]{4} [0-9]{4}" maxLength={14} required/></div></label>
                   <p className="aadhaar-privacy">Aadhaar images stay in this browser preview and are not uploaded to a server.</p>
                 </div>
               </fieldset>
@@ -141,6 +142,7 @@ export function GuestAdditionPage({ initialGuests, maxGuests = DEFAULT_MAX_GUEST
             <input
               type="checkbox"
               checked={disclaimerAccepted}
+              disabled={disclaimerAccepted}
               onChange={(event) => updateDisclaimerAcceptance(event.target.checked)}
               required
             />

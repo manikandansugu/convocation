@@ -133,6 +133,8 @@ export interface ConvocationKitStatusRecord {
   lunch_token_issued?: boolean | null
   lunchTokenIssued?: boolean | null
   is_degree_distributed?: boolean | null
+  is_certificate_issued?: boolean | null
+  is_stud_recieved?: boolean | null
   degree_distributed?: boolean | null
   degreeDistributed?: boolean | null
   degree_distributed_at?: string | null

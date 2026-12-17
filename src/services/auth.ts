@@ -13,6 +13,8 @@ interface LoginProfile {
   address: string | null
   studentMobileNo: string | null
   personalEmail: string | null
+  degree?: string | null
+  prog_name?: string | null
   profilePhoto: string | null
   profilePicPath: string | null
   photoBase64: string | null
@@ -43,9 +45,24 @@ export interface ConvocationLoginResponse {
       [key: string]: unknown
     }
     profileDetails: LoginProfile
-    userAccess: unknown[]
+    userAccess: LoginUserAccess[]
     LocationDetails: ConvocationLocationDetails | ConvocationLocationDetails[] | null
   }
+}
+
+export interface LoginScreen {
+  screenId: number
+  screenCode?: string | null
+  screenName: string
+  screenPath?: string | null
+  screenIcon?: string | null
+  displayOrder?: number | null
+}
+
+export interface LoginUserAccess {
+  roleId: number
+  roleName?: string
+  screens?: LoginScreen[] | null
 }
 
 export function getLoginGuestCount(response: ConvocationLoginResponse | null): number | null {
@@ -66,22 +83,23 @@ export function mapLoginStudent(response: ConvocationLoginResponse): Student {
   const photo = profile.profilePicPath || profile.profilePhoto
   const photoUrl = photo ? new URL(photo, LOGIN_URL).href
     : profile.photoBase64 ? profile.photoBase64.startsWith('data:') ? profile.photoBase64 : `data:image/jpeg;base64,${profile.photoBase64}` : ''
+  const postalAddress = [profile.address, field('pincode') && !profile.address?.includes(field('pincode')) ? field('pincode') : ''].filter(Boolean).join(' — ')
   return {
     name: profile.studentName,
     userRefId: user.userRefId,
     registerNumber: profile.studentRefId || String(profile.studentId),
     netId: user.userName,
-    registrationId: field('registrationId'),
+    registrationId: field('registration_no'),
     department: field('departmentName'),
-    degree: field('degreeName'),
-    program: field('programName'),
+    degree: profile.degree || '',
+    program: profile.prog_name || '',
     academicYear: profile.academicYear || '',
     graduationYear: field('graduationYear'),
     email: profile.officialMailId || user.email || '',
     personalEmail: profile.personalEmail || '',
     mobile: profile.studentMobileNo || '',
-    postalAddress: [profile.address, field('pincode') && !profile.address?.includes(field('pincode')) ? field('pincode') : ''].filter(Boolean).join(' — '),
-    communicationAddress: field('communicationAddress'),
+    postalAddress,
+    communicationAddress: postalAddress,
     photoUrl,
   }
 }

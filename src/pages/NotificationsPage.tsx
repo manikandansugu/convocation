@@ -9,8 +9,7 @@ interface NotificationsPageProps {
   error?: string
   onRetry?: () => void
   queries: StudentQuery[]
-  onMarkRead: (id: string) => void
-  onMarkAllRead: () => void
+  onMarkAllRead: () => Promise<void>
   onOpenQueries: () => void
 }
 
@@ -18,8 +17,22 @@ type NotificationFilter = 'All' | NotificationCategory | 'Queries'
 
 const FILTERS: NotificationFilter[] = ['All', 'Announcement', 'Alert', 'Reminder', 'Queries']
 
-export function NotificationsPage({ notifications, loading = false, error = '', onRetry, queries, onMarkRead, onMarkAllRead, onOpenQueries }: NotificationsPageProps) {
+export function NotificationsPage({ notifications, loading = false, error = '', onRetry, queries, onMarkAllRead, onOpenQueries }: NotificationsPageProps) {
   const [filter, setFilter] = useState<NotificationFilter>('All')
+  const [markingRead, setMarkingRead] = useState(false)
+  const [readError, setReadError] = useState('')
+  const markRead = async () => {
+    if (markingRead) return
+    setMarkingRead(true)
+    setReadError('')
+    try {
+      await onMarkAllRead()
+    } catch (error) {
+      setReadError(error instanceof Error ? error.message : 'Unable to mark notifications as read. Please try again.')
+    } finally {
+      setMarkingRead(false)
+    }
+  }
   const announcementFirstNotifications = [...notifications].sort((a, b) => {
     const aPriority = a.category === 'Announcement' ? 0 : 1
     const bPriority = b.category === 'Announcement' ? 0 : 1
@@ -43,7 +56,7 @@ export function NotificationsPage({ notifications, loading = false, error = '', 
           <h2>Important convocation updates</h2>
           <p>Check this page regularly for time-sensitive venue, registration and ceremony information.</p>
         </div>
-        {unreadCount > 0 && <button type="button" onClick={onMarkAllRead}><Icon name="check" size={15} /> Mark all as read</button>}
+        <button type="button" disabled={loading || Boolean(error) || markingRead || unreadCount === 0} onClick={() => void markRead()}><Icon name="check" size={15} /> {markingRead ? 'Marking as read…' : 'Mark all as read'}</button>
       </section>
 
       <div className="notifications-toolbar">
@@ -56,9 +69,14 @@ export function NotificationsPage({ notifications, loading = false, error = '', 
       </div>
 
       <div className="notification-list">
+        {readError && <p className="panel" role="alert">{readError}</p>}
         {filter !== 'Queries' && loading && <p className="panel" role="status">Loading notifications…</p>}
         {filter !== 'Queries' && !loading && error && <div className="panel"><p role="alert">{error}</p><button type="button" onClick={onRetry}>Retry</button></div>}
-        {!loading && !error && visibleItemCount === 0 && <p className="panel">No updates to display.</p>}
+        {!loading && !error && visibleItemCount === 0 && <section className="panel notification-empty-state" role="status">
+          <span className="notification-empty-icon" aria-hidden="true"><Icon name="bell" size={26} /></span>
+          <h2>No updates to display</h2>
+          <p>You’re all caught up. New updates will appear here.</p>
+        </section>}
         {visibleNotifications.map((notification) => (
           <article key={notification.id} className={`notification-card panel ${notification.category.toLowerCase()} ${notification.read ? 'read' : 'unread'}`}>
             <div className="notification-card-icon">
@@ -74,7 +92,6 @@ export function NotificationsPage({ notifications, loading = false, error = '', 
               <p>{notification.message}</p>
               {notification.audience && <span className="notification-audience"><Icon name="user" size={13} /> Sent to {notification.audience}</span>}
             </div>
-            {!notification.read && <button type="button" className="notification-read-button" onClick={() => onMarkRead(notification.id)}>Mark as read</button>}
           </article>
         ))}
         {visibleQueries.map((query) => {

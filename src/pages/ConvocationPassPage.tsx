@@ -5,7 +5,7 @@ import JSZip from 'jszip'
 import { QRCodeSVG } from 'qrcode.react'
 import { Icon } from '../components/ui/Icon'
 import { REGISTRATION_ID, STUDENT } from '../config/student'
-import { generateConvocationStudentPass, guestPassPhotoUrl, passPhotoUrl, type ConvocationGuestDetail, type ConvocationStudentPassRecord } from '../services/student'
+import { generateConvocationStudentPass, passPhotoUrl, type ConvocationGuestDetail, type ConvocationStudentPassRecord } from '../services/student'
 import type { RootState } from '../store'
 import type { Guest, Student } from '../types/registration'
 import studentPhoto from '../assets/aadhithya-raj.jpg'
@@ -36,19 +36,26 @@ interface PersonPassProps {
   registrationNo?: string
   passData?: ConvocationStudentPassRecord | null
   guestData?: ConvocationGuestDetail
+  guestAadhaarNumber?: string
+  linkedStudent?: Student
   onDownload: (elementId: string, personName: string) => Promise<void>
   guestEnabled: boolean
 }
 
-function PersonPass({ name, label, relationship, index, photoUrl, student, guests, guestCount, registrationNo, passData, guestData, onDownload, guestEnabled }: PersonPassProps) {
+function PersonPass({ name, label, relationship, index, photoUrl, student, guests, guestCount, registrationNo, passData, guestData, guestAadhaarNumber, linkedStudent, onDownload, guestEnabled }: PersonPassProps) {
   const basePassId = registrationNo || REGISTRATION_ID
   const passId = index === 0 ? basePassId : guestData?.guest_convoc_reg_no || `${basePassId}-G${index}`
   const elementId = 'convocation-pass-' + index
   const isPrimaryStudent = index === 0
+  const qrValue = isPrimaryStudent
+    ? passData?.stud_convoc_reg_no?.trim()
+    : `${QR_TARGET_URL}?pass=${encodeURIComponent(passId)}`
+  const entryQr = qrValue
+    ? <QRCodeSVG value={qrValue} size={150} level="H" includeMargin title={'Entry QR for ' + name} />
+    : <span>QR not available</span>
 
-  const activePhoto = isPrimaryStudent
-    ? passPhotoUrl(passData?.photo_base64) || photoUrl || student.photoUrl || studentPhoto
-    : guestPassPhotoUrl(guestData?.photo_base64, [passData?.photo_base64, photoUrl, student.photoUrl])
+  const activePhoto = passPhotoUrl(passData?.photo_base64) || photoUrl || student.photoUrl || studentPhoto
+  const guestAadhaar = guestAadhaarNumber?.replace(/\D/g, '').match(/.{1,4}/g)?.join(' ') || '-'
   const apiSeat = passData ? (passData.stud_seat_no || (passData.seat_id != null ? String(passData.seat_id) : '')) : undefined
   const seatValue = !isPrimaryStudent && guestData ? guestData.guest_seat_no : passData ? apiSeat : (student.seatNumber || 'A-25')
   const kitCounterValue = passData ? (passData.kit_counter || '') : (student.kitCounter || 'Counter 04 (Ground Floor)')
@@ -83,10 +90,10 @@ function PersonPass({ name, label, relationship, index, photoUrl, student, guest
             <div className="entry-pass-title"><i /><strong>ENTRY PASS</strong><i /></div>
           </header>
 
-          <div className="ceremonial-pass-content">
-            <div className="ceremonial-photo-frame">
-              {activePhoto && <img src={activePhoto} alt={isPrimaryStudent ? name : `${name} guest`} />}
-            </div>
+          <div className={`ceremonial-pass-content ${isPrimaryStudent ? '' : 'guest-pass-content'}`}>
+            {isPrimaryStudent && <div className="ceremonial-photo-frame">
+              {activePhoto && <img src={activePhoto} alt={name} />}
+            </div>}
 
             <div className="ceremonial-pass-details">
               <div className="ceremonial-detail ceremonial-detail-wide">
@@ -94,17 +101,24 @@ function PersonPass({ name, label, relationship, index, photoUrl, student, guest
                 <strong>{name}</strong>
               </div>
               <div className="ceremonial-detail">
-                <span>REGISTRATION ID</span>
+                <span>{isPrimaryStudent ? 'REGISTRATION ID' : 'CONVOCATION ID'}</span>
                 <strong>{attendeeRegistration}</strong>
               </div>
               <div className="ceremonial-detail">
                 <span>{isPrimaryStudent ? 'PROGRAM' : 'RELATION'}</span>
                 <strong>{attendeeProgramOrRelation}</strong>
               </div>
-              {guestEnabled && <div className="ceremonial-detail">
+              {guestEnabled && isPrimaryStudent && <div className="ceremonial-detail">
                 <span>ACCOMPANYING GUEST(S)</span>
                 <strong>{isPrimaryStudent ? (guestCount ?? guests.length) : '—'}</strong>
               </div>}
+              {!isPrimaryStudent && <>
+                <div className="ceremonial-detail"><span>AADHAAR NUMBER</span><strong>{guestAadhaar}</strong></div>
+                <div className="ceremonial-detail"><span>STUDENT NAME</span><strong>{linkedStudent?.name || '-'}</strong></div>
+                <div className="ceremonial-detail"><span>STUDENT REGISTRATION NUMBER</span><strong>{linkedStudent?.registrationId || '-'}</strong></div>
+                <div className="ceremonial-detail"><span>DEGREE</span><strong>{linkedStudent?.degree || '-'}</strong></div>
+                <div className="ceremonial-detail"><span>PROGRAM</span><strong>{linkedStudent?.program || '-'}</strong></div>
+              </>}
               <div className="ceremonial-detail">
                 <span>DATE</span>
                 <strong>{student.graduationDate || '27 November 2026'}</strong>
@@ -116,14 +130,14 @@ function PersonPass({ name, label, relationship, index, photoUrl, student, guest
             </div>
 
             <aside className="ceremonial-pass-qr person-pass-qr">
-              <a href={QR_TARGET_URL} target="_blank" rel="noreferrer" aria-label={'Open entry QR for ' + name}>
-                <QRCodeSVG value={`${QR_TARGET_URL}?pass=${encodeURIComponent(passId)}`} size={150} level="H" includeMargin title={'Entry QR for ' + name}/>
-              </a>
+              {isPrimaryStudent ? entryQr : <a href={QR_TARGET_URL} target="_blank" rel="noreferrer" aria-label={'Open entry QR for ' + name}>
+                {entryQr}
+              </a>}
               <span>SCAN AT ENTRY</span>
             </aside>
           </div>
 
-          {footerItems.length > 0 && (
+          {isPrimaryStudent && footerItems.length > 0 && (
             <footer
               className="ceremonial-pass-footer"
               style={{ gridTemplateColumns: `repeat(${footerItems.length}, minmax(0, 1fr))` }}
@@ -638,6 +652,8 @@ export function ConvocationPassPage({ guests, photoUrl, student = STUDENT, guest
                 registrationNo={activeRegistrationNo}
                 passData={passData}
                 guestData={guestDetails[index]}
+                guestAadhaarNumber={guest.aadhaarNumber}
+                linkedStudent={student}
                 guestEnabled={guestEnabled}
                 onDownload={downloadPass}
               />

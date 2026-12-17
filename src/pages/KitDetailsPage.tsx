@@ -13,7 +13,7 @@ interface KitDetailsPageProps {
   photoUrl?: string
   guestEnabled?: boolean
   certificateStatus?: CertificateStatus
-  onConfirmCertificateReceipt?: () => void
+  onConfirmCertificateReceipt?: (status: CertificateStatus) => void
 }
 
 interface IssuedKitItem {
@@ -105,14 +105,15 @@ export function KitDetailsPage({
   ]
 
   const completedCount = kitItems.filter((item) => item.completed).length
-  const apiDegreeIssued = Boolean(kitData?.is_degree_distributed ?? kitData?.degree_distributed ?? kitData?.degreeDistributed)
-  const effectiveCertificateStatus: CertificateStatus = apiDegreeIssued && !certificateStatus.issued
-    ? {
-        ...certificateStatus,
-        issued: true,
-        issuedAt: kitData?.degree_distributed_at || kitData?.degreeDistributedAt || certificateStatus.issuedAt,
-      }
-    : certificateStatus
+  const apiDegreeIssued = Boolean(kitData?.is_certificate_issued ?? kitData?.is_degree_distributed ?? kitData?.degree_distributed ?? kitData?.degreeDistributed)
+  const apiStudentReceived = kitData?.is_stud_recieved === true
+  const effectiveCertificateStatus: CertificateStatus = {
+    ...certificateStatus,
+    issued: apiDegreeIssued || apiStudentReceived || certificateStatus.issued,
+    received: apiStudentReceived || certificateStatus.received,
+    issuedAt: kitData?.degree_distributed_at || kitData?.degreeDistributedAt || certificateStatus.issuedAt,
+  }
+  const certificateCompleted = apiStudentReceived || effectiveCertificateStatus.staffAcknowledged
 
   return (
     <div className="page prototype-page kit-details-page">
@@ -157,18 +158,20 @@ export function KitDetailsPage({
           ))}
         </div>
 
-        <section className={`student-certificate-status ${effectiveCertificateStatus.staffAcknowledged ? 'completed' : effectiveCertificateStatus.received ? 'received' : effectiveCertificateStatus.issued ? 'issued' : 'pending'}`}>
+        <section className={`student-certificate-status ${certificateCompleted ? 'completed' : effectiveCertificateStatus.received ? 'received' : effectiveCertificateStatus.issued ? 'issued' : 'pending'}`}>
           <div className="student-certificate-status-icon">
-            <Icon name={effectiveCertificateStatus.staffAcknowledged ? 'check' : effectiveCertificateStatus.received ? 'clock' : effectiveCertificateStatus.issued ? 'award' : 'clock'} size={20} />
+            <Icon name={certificateCompleted ? 'check' : effectiveCertificateStatus.received ? 'clock' : effectiveCertificateStatus.issued ? 'award' : 'clock'} size={20} />
           </div>
           <div className="student-certificate-status-copy">
             <div>
               <h3>Degree Certificate Status</h3>
-              <span>{effectiveCertificateStatus.staffAcknowledged ? 'Handover Completed' : effectiveCertificateStatus.received ? 'Awaiting Staff Acknowledgement' : effectiveCertificateStatus.issued ? 'Certificate Issued' : 'Pending Staff Issuance'}</span>
+              <span>{certificateCompleted ? 'Handover Completed' : effectiveCertificateStatus.received ? 'Awaiting Staff Acknowledgement' : effectiveCertificateStatus.issued ? 'Certificate Issued' : 'Pending Staff Issuance'}</span>
             </div>
             <p>
               {effectiveCertificateStatus.staffAcknowledged
                 ? `Receipt confirmation acknowledged by ${effectiveCertificateStatus.staffAcknowledgedBy || 'assigned staff'}${effectiveCertificateStatus.staffAcknowledgedAt ? ` on ${effectiveCertificateStatus.staffAcknowledgedAt}` : ''}.`
+                : apiStudentReceived
+                  ? 'You have successfully confirmed receipt of your degree certificate.'
                 : effectiveCertificateStatus.received
                   ? `You confirmed receipt${effectiveCertificateStatus.receivedAt ? ` on ${effectiveCertificateStatus.receivedAt}` : ''}. Your assigned staff member must now acknowledge your confirmation.`
                 : effectiveCertificateStatus.issued
@@ -179,7 +182,7 @@ export function KitDetailsPage({
           <div className="student-certificate-confirmation">
             <button
               type="button"
-              onClick={onConfirmCertificateReceipt}
+              onClick={() => onConfirmCertificateReceipt?.(effectiveCertificateStatus)}
               disabled={!effectiveCertificateStatus.issued || effectiveCertificateStatus.received}
             >
               <Icon name={effectiveCertificateStatus.received ? 'check' : 'award'} size={15} />

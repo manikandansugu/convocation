@@ -2,6 +2,7 @@ import type { PageId } from '../../config/navigation'
 import { Icon, type IconName } from '../ui/Icon'
 
 export interface HeaderProps {
+  hideStatus?: boolean
   activePage: PageId
   onOpenNavigation: () => void
   title?: string
@@ -20,7 +21,7 @@ export interface HeaderProps {
   }
 }
 
-export function Header({ activePage, onOpenNavigation, title, subtitle, eyebrow, icon, action, status }: HeaderProps) {
+export function Header({ activePage, onOpenNavigation, title, subtitle, eyebrow, icon, action, status, hideStatus = false }: HeaderProps) {
   const detailed = Boolean(subtitle || eyebrow || icon)
 
   return <header className={`topbar ${detailed ? 'topbar-detailed' : ''}`}>
@@ -33,7 +34,7 @@ export function Header({ activePage, onOpenNavigation, title, subtitle, eyebrow,
         {subtitle && <span>{subtitle}</span>}
       </div>
     </div>
-    <div className="topbar-actions">
+    {(!hideStatus || action) && <div className="topbar-actions">
       {action ? (
         <button type="button" className="topbar-primary-action" onClick={action.onClick}>
           <Icon name={action.icon} size={16} /> {action.label}
@@ -45,6 +46,6 @@ export function Header({ activePage, onOpenNavigation, title, subtitle, eyebrow,
       ) : (
         <div className="status-pill"><span /> Convocation 2026</div>
       )}
-    </div>
+    </div>}
   </header>
 }

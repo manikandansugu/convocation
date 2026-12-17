@@ -3,7 +3,6 @@ import { useSelector } from 'react-redux'
 import { Icon } from '../components/ui/Icon'
 import type { RootState } from '../store'
 import { saveGuestConsent } from '../services/student'
-import { getCeremonyDetails } from '../services/ceremony'
 
 interface InstructionsPageProps {
   onStartRegistration?: () => void
@@ -13,7 +12,6 @@ interface InstructionsPageProps {
 export function InstructionsPage({ onStartRegistration, guestEnabled = true }: InstructionsPageProps) {
   const [guestAcknowledged, setGuestAcknowledged] = useState(false)
   const loginResponse = useSelector((state: RootState) => state.auth.loginResponse)
-  const ceremony = getCeremonyDetails(loginResponse)
   const token = loginResponse?.token
   const studentId = loginResponse?.studentInfo.profileDetails.studentId
   const isGuestConsentGiven = (
@@ -31,17 +29,17 @@ export function InstructionsPage({ onStartRegistration, guestEnabled = true }: I
           <span><Icon name="calendar" size={22} /></span>
           <div>
             <small>CEREMONY DATE</small>
-            <strong>{ceremony.date}</strong>
+            <strong>03-01-2027</strong>
           </div>
         </div>
         <div>
           <small>TIME</small>
-          <strong>{ceremony.time}</strong>
+          <strong className="instructions-event-time">10:00 AM – 01:00 PM</strong>
         </div>
         <div>
           <small>VENUE</small>
-          <strong>{ceremony.venue}</strong>
-          {ceremony.venueAddress && <p>{ceremony.venueAddress}</p>}
+          <strong>T. P. Ganesan Auditorium</strong>
+          <p>SRM Campus, Chennai, Tamil Nadu</p>
         </div>
         <div>
           <small>REPORTING</small>
@@ -346,7 +344,7 @@ export function InstructionsPage({ onStartRegistration, guestEnabled = true }: I
       {/* Footer Navigation Action */}
       {onStartRegistration && (
         <>
-          <section className={`instructions-guest-acknowledgement ${isGuestConsentGiven || guestAcknowledged ? 'accepted' : ''}`}>
+          {guestEnabled && <section className={`instructions-guest-acknowledgement ${isGuestConsentGiven || guestAcknowledged ? 'accepted' : ''}`}>
             <label style={isGuestConsentGiven ? { cursor: 'not-allowed', opacity: 0.75 } : undefined}>
               <input
                 type="checkbox"
@@ -356,7 +354,6 @@ export function InstructionsPage({ onStartRegistration, guestEnabled = true }: I
                   if (isGuestConsentGiven) return
                   const checked = event.target.checked
                   setGuestAcknowledged(checked)
-                  if (checked && token) saveGuestConsent(token,studentId?.toString() || '')
                 }}
               />
               <span>
@@ -366,13 +363,17 @@ export function InstructionsPage({ onStartRegistration, guestEnabled = true }: I
                 </small>
               </span>
             </label>
-          </section>
+          </section>}
           <div className="instructions-actions">
             <button
               type="button"
               className="flow-primary"
-              onClick={onStartRegistration}
-              disabled={!isGuestConsentGiven && !guestAcknowledged}
+              onClick={() => {
+                if (guestEnabled && !isGuestConsentGiven && !guestAcknowledged) return
+                if (guestEnabled && token && studentId != null) saveGuestConsent(token, String(studentId))
+                onStartRegistration()
+              }}
+              disabled={guestEnabled && !isGuestConsentGiven && !guestAcknowledged}
             >
               View Registration Details <Icon name="arrow" size={18} />
             </button>

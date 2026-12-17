@@ -1,4 +1,5 @@
 import type { IconName } from '../components/ui/Icon'
+import type { LoginUserAccess } from '../services/auth'
 
 export type PageId =
   | 'Instructions'
@@ -53,3 +54,38 @@ export const navigationItems: NavigationItem[] = [
   { label: 'Map', icon: 'map' },
   { label: 'Queries & Support', icon: 'help' },
 ]
+
+export interface BackendNavigationItem {
+  page: PageId
+  label: string
+  path: string
+  icon: IconName
+}
+
+const studentScreens: Record<string, PageId> = {
+  STU001: 'Instructions', STU002: 'Notifications', STU003: 'Student Information',
+  STU004: 'Graduation Kit Status', STU005: 'Payment', STU006: 'Guest Addition',
+  STU007: 'Convocation Pass', STU009: 'Seating', STU010: 'Queries & Support',
+}
+
+export function getBackendNavigation(access: LoginUserAccess[] | undefined, basePath = '/'): BackendNavigationItem[] {
+  const screens = (access ?? []).flatMap((role) => role.screens ?? [])
+    .map((screen, index) => ({ screen, index }))
+    .sort((a, b) => (a.screen.displayOrder ?? a.index) - (b.screen.displayOrder ?? b.index))
+  const items: BackendNavigationItem[] = []
+  const base = `/${basePath.replace(/^\/+|\/+$/g, '')}`
+  for (const { screen } of screens) {
+    const rawPath = screen.screenPath?.trim()
+    const label = screen.screenName?.trim()
+    if (!rawPath || !label || rawPath.startsWith('//') || /[:?#\\]/.test(rawPath)) continue
+    let path = `/${rawPath.replace(/^\/+|\/+$/g, '')}`
+    // BrowserRouter already supplies the deployment base, when one is used.
+    if (base !== '/' && path.startsWith(`${base}/`)) path = path.slice(base.length)
+    const page = studentScreens[screen.screenCode ?? '']
+      ?? navigationItems.find((item) => item.label.toLowerCase() === label.toLowerCase())?.label
+      ?? (Object.keys(pageRoutes) as PageId[]).find((key) => path === pageRoutes[key] || path.endsWith(`/convocation${pageRoutes[key]}`))
+    if (!page || items.some((item) => item.path === path || item.page === page)) continue
+    items.push({ page, label, path, icon: navigationItems.find((item) => item.label === page)?.icon ?? 'file' })
+  }
+  return items
+}

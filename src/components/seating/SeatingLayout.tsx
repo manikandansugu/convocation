@@ -28,6 +28,7 @@ export interface SeatAllocation {
   studentCapacity?: number
   degreeDistributed?: boolean
   photoIndex?: number
+  photoUrl?: string
 }
 
 interface SeatingLayoutProps {
@@ -420,7 +421,9 @@ export function SeatingLayout({
                     onClick={() => chooseAllocation(allocation)}
                   >
                     <span className={`seating-roster-avatar ${portraitStyle ? 'has-photo' : ''}`} style={portraitStyle}>
-                      {portraitStyle ? '' : initials}
+                      {allocation.type === 'student' && allocation.photoUrl
+                        ? <img src={allocation.photoUrl} alt={allocation.name} className="seating-student-photo" />
+                        : portraitStyle ? '' : initials}
                     </span>
                     <span>
                       <strong>{allocation.name}</strong>
@@ -1125,7 +1128,9 @@ export function SeatingLayout({
                   backgroundPosition: `${((selected.photoIndex % 7) / 6) * 100}% ${(Math.floor(selected.photoIndex / 7) / 5) * 100}%`,
                 }}
               >
-                {selected.photoIndex === undefined
+                {selected.type === 'student' && selected.photoUrl
+                  ? <img src={selected.photoUrl} alt={selected.name} className="seating-student-photo" />
+                  : selected.photoIndex === undefined
                   ? selected.name
                       .split(' ')
                       .filter(Boolean)

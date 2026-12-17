@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Header, type HeaderProps } from './components/layout/Header'
 import { Sidebar } from './components/layout/Sidebar'
-import { pageRoutes, type PageId } from './config/navigation'
+import { getBackendNavigation, pageRoutes, type PageId } from './config/navigation'
 import { ConvocationPassPage } from './pages/ConvocationPassPage'
 import { GuestAdditionPage } from './pages/GuestAdditionPage'
 import { IdentityVerificationPage } from './pages/IdentityVerificationPage'
@@ -26,7 +26,7 @@ import { loggedOut, photoCaptured, selectStudent, staffLoggedIn, studentLoggedIn
 import { StaffPortalPage } from './pages/StaffPortalPage'
 import type { Guest } from './types/registration'
 import type { ConvocationNotification } from './types/notifications'
-import { getNotifications } from './services/notifications'
+import { getNotifications, markNotificationsRead } from './services/notifications'
 import { getCeremonyDetails } from './services/ceremony'
 import type { StudentQuery } from './types/queries'
 import { getConvocationQueries, saveConvocationQuery } from './services/queries'
@@ -76,7 +76,11 @@ function App() {
   const capturedPhotoUrl = auth.capturedPhotoUrl
   const setCapturedPhotoUrl = (url: string) => dispatch(photoCaptured(url))
 
-  const activePage = (Object.keys(pageRoutes) as PageId[]).find((page) => pageRoutes[page] === location.pathname) || 'Instructions'
+  const backendNavigation = getBackendNavigation(auth.loginResponse?.studentInfo.userAccess, import.meta.env.BASE_URL)
+  const routeFor = (page: PageId) => backendNavigation.find((item) => item.page === page)?.path ?? pageRoutes[page]
+  const homePath = backendNavigation.find((item) => item.page === 'Instructions')?.path ?? backendNavigation[0]?.path ?? pageRoutes.Instructions
+  const activePage = backendNavigation.find((item) => item.path === location.pathname)?.page
+    ?? (Object.keys(pageRoutes) as PageId[]).find((page) => pageRoutes[page] === location.pathname) ?? 'Instructions'
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [location.pathname])
@@ -100,10 +104,14 @@ function App() {
   const notificationsLoading = Boolean(queryToken && queryStudentId != null)
     && (notificationHistory.owner !== queryOwner || !notificationHistory.loaded)
   const notificationError = notificationHistory.owner === queryOwner ? notificationHistory.error : ''
-  const setNotifications = (update: (items: ConvocationNotification[]) => ConvocationNotification[]) => {
-    setNotificationHistory((current) => ({
-      ...current, items: current.owner === queryOwner ? update(current.items) : [],
-    }))
+  const updateNotificationReadStatus = async (ids: string[]) => {
+    const studentId = auth.loginResponse?.studentInfo.profileDetails.studentId
+    if (!queryToken || !studentId) throw new Error('Please sign in again to update notifications.')
+    await markNotificationsRead(queryToken, studentId, ids)
+    const updatedNotifications = await getNotifications(queryToken, studentId)
+    setNotificationHistory((current) => current.owner !== queryOwner ? current : {
+      ...current, items: updatedNotifications,
+    })
   }
   useEffect(() => {
     if (!queryToken || queryStudentId == null || auth.role !== 'student') return
@@ -163,7 +171,7 @@ function App() {
   }
 
   const navigateTo = (page: PageId) => {
-    navigate(pageRoutes[!guestEnabled && page === 'Guest Addition' ? 'Convocation Pass' : page])
+    navigate(routeFor(!guestEnabled && page === 'Guest Addition' ? 'Convocation Pass' : page))
     setSidebarOpen(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -205,8 +213,7 @@ function App() {
             setNotificationRetry((value) => value + 1)
           }}
           queries={queries}
-          onMarkRead={(id) => setNotifications((items) => items.map((item) => item.id === id ? { ...item, read: true } : item))}
-          onMarkAllRead={() => setNotifications((items) => items.map((item) => ({ ...item, read: true })))}
+          onMarkAllRead={() => updateNotificationReadStatus(notifications.filter((item) => !item.read).map((item) => item.id))}
           onOpenQueries={() => {
             setQueryFormOpen(false)
             navigateTo('Queries & Support')
@@ -270,11 +277,11 @@ function App() {
           photoUrl={capturedPhotoUrl}
           guestEnabled={guestEnabled}
           certificateStatus={certificateStatus}
-          onConfirmCertificateReceipt={() => {
-            if (!certificateStatus.issued || certificateStatus.received) return
+          onConfirmCertificateReceipt={(currentStatus) => {
+            if (!currentStatus.issued || currentStatus.received) return
             const receivedAt = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
             updateCertificateStatus(studentInfo.registerNumber, {
-              ...certificateStatus,
+              ...currentStatus,
               received: true,
               receivedAt,
               receivedBy: studentInfo.name,
@@ -366,7 +373,7 @@ function App() {
           subtitle: 'Read the essential procedures and important information carefully before attending the Graduation Day ceremony.',
           eyebrow: ceremony.name,
           icon: 'file',
-          status: { label: ceremony.headerDate, icon: 'calendar', tone: 'info' },
+          status: { label: '03-01-2027 · 10:00 AM', icon: 'calendar', tone: 'info' },
         }
       case 'Notifications':
         return {
@@ -395,7 +402,6 @@ function App() {
           subtitle: 'Dr. T. P. Ganesan Auditorium Seating Layout (2,852 Seats · 52 Rows)',
           eyebrow: 'DR. T. P. GANESAN AUDITORIUM · CONVOCATION 2026',
           icon: 'grid',
-          status: { label: `Seat allocated: ${studentInfo.seatNumber || 'A-1'}`, icon: 'check', tone: 'success' },
         }
       case 'Map':
         return {
@@ -426,7 +432,7 @@ function App() {
           subtitle: 'View your attendance and issued graduation-kit items.',
           eyebrow: 'GRADUATION DAY 2026',
           icon: 'tag',
-          status: { label: 'Kit Issued', icon: 'check', tone: 'success' },
+          hideStatus: true,
         }
       case 'Photo Gallery':
         return {
@@ -492,7 +498,7 @@ function App() {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
   if (location.pathname === '/login') {
-    if (isAuthenticated) return <Navigate to={userRole === 'staff' ? '/staff/instructions' : pageRoutes.Instructions} replace />
+    if (isAuthenticated) return <Navigate to={userRole === 'staff' ? '/staff/instructions' : homePath} replace />
     return (
       <LoginPage
         onLogin={(role, payload) => {
@@ -504,9 +510,11 @@ function App() {
           }
           setStaffInitialTab(payload?.initialTab || 'instructions')
           const requestedPath = (location.state as { from?: string } | null)?.from
+          const loginNavigation = getBackendNavigation(payload?.loginResponse?.studentInfo.userAccess, import.meta.env.BASE_URL)
+          const loginHome = loginNavigation.find((item) => item.page === 'Instructions')?.path ?? loginNavigation[0]?.path ?? pageRoutes.Instructions
           navigate(role === 'staff'
             ? requestedPath?.startsWith('/staff/') ? requestedPath : `/staff/${payload?.initialTab || 'instructions'}`
-            : requestedPath && !requestedPath.startsWith('/staff') ? requestedPath : pageRoutes.Instructions,
+            : requestedPath && !requestedPath.startsWith('/staff') ? requestedPath : loginHome,
           { replace: true })
         }}
       />
@@ -528,12 +536,13 @@ function App() {
     )
   }
 
-  if (location.pathname.startsWith('/staff/')) return <Navigate to={pageRoutes.Instructions} replace />
-  if (!guestEnabled && activePage === 'Guest Addition') return <Navigate to={pageRoutes['Convocation Pass']} replace />
+  if (location.pathname.startsWith('/staff/')) return <Navigate to={homePath} replace />
+  if (!guestEnabled && activePage === 'Guest Addition') return <Navigate to={routeFor('Convocation Pass')} replace />
 
   return (
     <div className="app-shell">
       <Sidebar
+        items={backendNavigation}
         activePage={activePage}
         isOpen={sidebarOpen}
         isCollapsed={sidebarCollapsed}
@@ -551,8 +560,8 @@ function App() {
           {...pageHeaderDetails}
         />
         <Routes>
-          {[...new Set(Object.values(pageRoutes))].map((path) => <Route key={path} path={path} element={renderPage()} />)}
-          <Route path="*" element={<Navigate to={pageRoutes.Instructions} replace />} />
+          {[...new Set([...Object.values(pageRoutes), ...backendNavigation.map((item) => item.path)])].map((path) => <Route key={path} path={path} element={renderPage()} />)}
+          <Route path="*" element={<Navigate to={homePath} replace />} />
         </Routes>
       </main>
     </div>
