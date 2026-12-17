@@ -1,6 +1,8 @@
+import { API_BASE_URL } from './api'
+
 export function saveGuestConsent(token: string, studentId: string): void {
   console.log('Saving guest consent for studentId:', studentId)
-  void fetch('https://campustrustapi.srmnec.com/api/saveconvocationstudent', {
+  void fetch(`${API_BASE_URL}/api/saveconvocationstudent`, {
     method: 'POST',
     headers: {
       accept: 'text/plain',
@@ -14,6 +16,12 @@ export function saveGuestConsent(token: string, studentId: string): void {
 }
 
 export interface ConvocationGuestDetail {
+  photo_base64?: string | null
+  convoc_guest_id?: number
+  guest_convoc_reg_no?: string | null
+  guest_seat_no?: string | null
+  mobile_no?: string | null
+  qr_link?: string | null
   guest_name?: string
   name?: string
   relationship?: string
@@ -24,6 +32,7 @@ export interface ConvocationGuestDetail {
 }
 
 export interface ConvocationStudentPassRecord {
+  photo_base64?: string | null
   student_id: number
   student_name: string
   stud_convoc_reg_no: string
@@ -44,11 +53,36 @@ export interface ConvocationStudentPassRecord {
   student_guest_details?: ConvocationGuestDetail[] | null
 }
 
+export function passPhotoUrl(photo: string | null | undefined): string | undefined {
+  const value = photo?.trim()
+  if (!value) return undefined
+  if (value.startsWith('data:image/')) return value
+  const base64 = value.replace(/\s/g, '')
+  const type = base64.startsWith('iVBORw0KGgo') ? 'image/png' : 'image/jpeg'
+  return `data:${type};base64,${base64}`
+}
+
+export function guestPassPhotoUrl(
+  guestPhoto: string | null | undefined,
+  studentPhotos: (string | null | undefined)[],
+): string | undefined {
+  const photo = passPhotoUrl(guestPhoto)
+  if (!photo) return undefined
+  const imageContent = (value: string) => value.slice(value.indexOf(',') + 1).replace(/\s/g, '')
+  // Some API responses copy the graduate photo into every guest record.
+  // A guest pass must never display that copied student photograph.
+  if (studentPhotos.some((value) => {
+    const studentPhoto = passPhotoUrl(value)
+    return studentPhoto && imageContent(studentPhoto) === imageContent(photo)
+  })) return undefined
+  return photo
+}
+
 export async function generateConvocationStudentPass(
   token: string,
   studentId: string | number,
 ): Promise<ConvocationStudentPassRecord | null> {
-  const url = new URL('https://campustrustapi.srmnec.com/api/generateconvocationstudentpass')
+  const url = new URL(`${API_BASE_URL}/api/generateconvocationstudentpass`)
   url.searchParams.set('studentId', String(studentId))
   const response = await fetch(url.toString(), {
     method: 'GET',
@@ -61,12 +95,81 @@ export async function generateConvocationStudentPass(
   if (!response.ok) {
     throw new Error('Unable to load convocation pass details.')
   }
-  const body: unknown = await response.json().catch(() => null)
+  let body: unknown = await response.json().catch(() => null)
+  if (typeof body === 'string') body = JSON.parse(body)
   if (Array.isArray(body)) {
     return (body[0] as ConvocationStudentPassRecord | undefined) ?? null
   }
   if (body && typeof body === 'object') {
     return body as ConvocationStudentPassRecord
+  }
+  return null
+}
+
+export interface ConvocationKitStatusRecord {
+  student_id?: number
+  student_name?: string
+  stud_convoc_reg_no?: string
+  stud_seat_no?: string | null
+  seat_id?: string | number | null
+  block?: string | null
+  row?: string | null
+  seat?: string | number | null
+  gate?: string | null
+  is_face_verified?: boolean | null
+  face_verified?: boolean | null
+  faceVerifiedAtCheckin?: boolean | null
+  attendance_recorded?: boolean | null
+  attendanceRecorded?: boolean | null
+  checkin_time?: string | null
+  checkinTime?: string | null
+  is_gown_issued?: boolean | null
+  gown_issued?: boolean | null
+  gownIssued?: boolean | null
+  is_breakfast_token_issued?: boolean | null
+  breakfast_token_issued?: boolean | null
+  breakfastTokenIssued?: boolean | null
+  is_lunch_token_issued?: boolean | null
+  lunch_token_issued?: boolean | null
+  lunchTokenIssued?: boolean | null
+  is_degree_distributed?: boolean | null
+  degree_distributed?: boolean | null
+  degreeDistributed?: boolean | null
+  degree_distributed_at?: string | null
+  degreeDistributedAt?: string | null
+  [key: string]: unknown
+}
+
+export async function getConvocationKitStatus(
+  token: string,
+  studentId: string | number,
+): Promise<ConvocationKitStatusRecord | null> {
+  const url = new URL(`${API_BASE_URL}/api/convocationkitstatus`)
+  url.searchParams.set('pageNo', '0')
+  url.searchParams.set('recordCount', '0')
+  url.searchParams.set('studentID', String(studentId))
+  const response = await fetch(url.toString(), {
+    method: 'GET',
+    headers: {
+      accept: '*/*',
+      Authorization: `Bearer ${token}`,
+    },
+    signal: AbortSignal.timeout(30000),
+  })
+  if (!response.ok) {
+    throw new Error('Unable to load graduation kit status.')
+  }
+  const body: unknown = await response.json().catch(() => null)
+  if (Array.isArray(body)) {
+    return (body[0] as ConvocationKitStatusRecord | undefined) ?? null
+  }
+  if (body && typeof body === 'object') {
+    const record = body as Record<string, unknown>
+    const nested = record.data ?? record.result ?? record.items
+    if (Array.isArray(nested)) {
+      return (nested[0] as ConvocationKitStatusRecord | undefined) ?? null
+    }
+    return record as ConvocationKitStatusRecord
   }
   return null
 }

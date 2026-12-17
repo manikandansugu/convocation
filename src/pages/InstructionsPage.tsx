@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux'
 import { Icon } from '../components/ui/Icon'
 import type { RootState } from '../store'
 import { saveGuestConsent } from '../services/student'
+import { getCeremonyDetails } from '../services/ceremony'
 
 interface InstructionsPageProps {
   onStartRegistration?: () => void
@@ -12,6 +13,7 @@ interface InstructionsPageProps {
 export function InstructionsPage({ onStartRegistration, guestEnabled = true }: InstructionsPageProps) {
   const [guestAcknowledged, setGuestAcknowledged] = useState(false)
   const loginResponse = useSelector((state: RootState) => state.auth.loginResponse)
+  const ceremony = getCeremonyDetails(loginResponse)
   const token = loginResponse?.token
   const studentId = loginResponse?.studentInfo.profileDetails.studentId
   const isGuestConsentGiven = (
@@ -29,16 +31,17 @@ export function InstructionsPage({ onStartRegistration, guestEnabled = true }: I
           <span><Icon name="calendar" size={22} /></span>
           <div>
             <small>CEREMONY DATE</small>
-            <strong>27 November 2026</strong>
+            <strong>{ceremony.date}</strong>
           </div>
         </div>
         <div>
           <small>TIME</small>
-          <strong>11:00 AM – 01:00 PM (Expected)</strong>
+          <strong>{ceremony.time}</strong>
         </div>
         <div>
           <small>VENUE</small>
-          <strong>Dr. T. P. Ganesan Auditorium</strong>
+          <strong>{ceremony.venue}</strong>
+          {ceremony.venueAddress && <p>{ceremony.venueAddress}</p>}
         </div>
         <div>
           <small>REPORTING</small>

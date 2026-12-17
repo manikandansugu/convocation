@@ -1,4 +1,6 @@
 export interface Guest {
+  mobile?: string
+  convocGuestId?: number
   name: string
   relationship: string
   aadhaarNumber: string

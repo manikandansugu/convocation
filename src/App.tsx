@@ -25,8 +25,12 @@ import { persistor, type AppDispatch, type RootState } from './store'
 import { loggedOut, photoCaptured, selectStudent, staffLoggedIn, studentLoggedIn, verificationReset } from './store/auth'
 import { StaffPortalPage } from './pages/StaffPortalPage'
 import type { Guest } from './types/registration'
-import { INITIAL_NOTIFICATIONS, type ConvocationNotification } from './types/notifications'
-import { INITIAL_QUERIES, type StudentQuery } from './types/queries'
+import type { ConvocationNotification } from './types/notifications'
+import { getNotifications } from './services/notifications'
+import { getCeremonyDetails } from './services/ceremony'
+import type { StudentQuery } from './types/queries'
+import { getConvocationQueries, saveConvocationQuery } from './services/queries'
+import { saveConvocationGuest } from './services/guests'
 import type { CertificateStatus, CertificateStatusMap } from './types/certificate'
 import './App.css'
 
@@ -84,8 +88,63 @@ function App() {
     ? loginGuestCount > 0
     : window.localStorage.getItem('convocation-guest-enabled') !== 'false'
   const maxGuestsAllowed = loginGuestCount && loginGuestCount > 0 ? loginGuestCount : 1
-  const [notifications, setNotifications] = useState<ConvocationNotification[]>(INITIAL_NOTIFICATIONS)
-  const [queries, setQueries] = useState<StudentQuery[]>(INITIAL_QUERIES)
+  const queryStudentId = auth.loginResponse?.studentInfo.userDetails.userRefId
+    ?? auth.loginResponse?.studentInfo.profileDetails.studentId
+  const queryToken = auth.loginResponse?.token
+  const queryOwner = `${queryStudentId ?? ''}:${queryToken ?? ''}`
+  const [notificationHistory, setNotificationHistory] = useState<{
+    owner: string; items: ConvocationNotification[]; loaded: boolean; error: string
+  }>({ owner: '', items: [], loaded: false, error: '' })
+  const [notificationRetry, setNotificationRetry] = useState(0)
+  const notifications = notificationHistory.owner === queryOwner ? notificationHistory.items : []
+  const notificationsLoading = Boolean(queryToken && queryStudentId != null)
+    && (notificationHistory.owner !== queryOwner || !notificationHistory.loaded)
+  const notificationError = notificationHistory.owner === queryOwner ? notificationHistory.error : ''
+  const setNotifications = (update: (items: ConvocationNotification[]) => ConvocationNotification[]) => {
+    setNotificationHistory((current) => ({
+      ...current, items: current.owner === queryOwner ? update(current.items) : [],
+    }))
+  }
+  useEffect(() => {
+    if (!queryToken || queryStudentId == null || auth.role !== 'student') return
+    const controller = new AbortController()
+    getNotifications(queryToken, queryStudentId, controller.signal).then((items) => {
+      if (!controller.signal.aborted) setNotificationHistory({ owner: queryOwner, items, loaded: true, error: '' })
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) setNotificationHistory({
+        owner: queryOwner, items: [], loaded: true,
+        error: error instanceof Error ? error.message : 'Unable to load notifications.',
+      })
+    })
+    return () => controller.abort()
+  }, [queryToken, queryStudentId, queryOwner, auth.role, notificationRetry])
+  const [queryHistory, setQueryHistory] = useState<{
+    owner: string; items: StudentQuery[]; error: string; loaded: boolean
+  }>({ owner: '', items: [], error: '', loaded: false })
+  const queries = queryHistory.owner === queryOwner ? queryHistory.items : []
+  const [queryRetry, setQueryRetry] = useState(0)
+  const queryError = queryHistory.owner === queryOwner ? queryHistory.error : ''
+  const queriesLoading = Boolean(queryToken && queryStudentId != null)
+    && (queryHistory.owner !== queryOwner || !queryHistory.loaded)
+  const setQueries = (update: (items: StudentQuery[]) => StudentQuery[]) => {
+    setQueryHistory((current) => ({
+      ...current, owner: queryOwner,
+      items: update(current.owner === queryOwner ? current.items : []),
+    }))
+  }
+  useEffect(() => {
+    if (activePage !== 'Queries & Support' || !queryToken || queryStudentId == null) return
+    const controller = new AbortController()
+    getConvocationQueries(queryToken, queryStudentId, controller.signal).then((items) => {
+      if (!controller.signal.aborted) setQueryHistory({ owner: queryOwner, items, error: '', loaded: true })
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) setQueryHistory({
+        owner: queryOwner, items: [], loaded: true,
+        error: error instanceof Error ? error.message : 'Unable to load support history.',
+      })
+    })
+    return () => controller.abort()
+  }, [activePage, queryToken, queryStudentId, queryOwner, queryRetry])
   const [queryFormOpen, setQueryFormOpen] = useState(false)
   const [certificateStatuses, setCertificateStatuses] = useState<CertificateStatusMap>(readCertificateStatuses)
 
@@ -139,6 +198,12 @@ function App() {
       return (
         <NotificationsPage
           notifications={notifications}
+          loading={notificationsLoading}
+          error={notificationError || (!queryToken || queryStudentId == null ? 'Please sign in again to load notifications.' : '')}
+          onRetry={() => {
+            setNotificationHistory({ owner: queryOwner, items: [], loaded: false, error: '' })
+            setNotificationRetry((value) => value + 1)
+          }}
           queries={queries}
           onMarkRead={(id) => setNotifications((items) => items.map((item) => item.id === id ? { ...item, read: true } : item))}
           onMarkAllRead={() => setNotifications((items) => items.map((item) => ({ ...item, read: true })))}
@@ -153,12 +218,25 @@ function App() {
       return (
         <QueriesPage
           queries={queries}
-          onSubmitQuery={(query) => setQueries((items) => [query, ...items])}
+          token={queryToken}
+          loading={queriesLoading}
+          error={queryError || (!queryToken || queryStudentId == null ? 'Please sign in again to load support history.' : '')}
+          onRetry={() => {
+            setQueryHistory({ owner: queryOwner, items: [], error: '', loaded: false })
+            setQueryRetry((value) => value + 1)
+          }}
+          onSubmitQuery={async (query) => {
+            if (!queryToken || queryStudentId == null || !auth.loginResponse) throw new Error('Please sign in again to submit your query.')
+            await saveConvocationQuery(queryToken, queryStudentId, query, auth.loginResponse.studentInfo.userDetails.userId)
+            setQueryHistory({ owner: queryOwner, items: [], error: '', loaded: false })
+            setQueryRetry((value) => value + 1)
+          }}
           onReplyQuery={(queryId, body, attachmentName) => setQueries((items) => items.map((query) => (
             query.id === queryId
               ? {
                   ...query,
                   status: 'Open',
+                  replyCount: (query.replyCount ?? query.messages.length) + 1,
                   messages: [...query.messages, {
                     id: `query-message-${Date.now()}`,
                     sender: 'Student',
@@ -245,7 +323,15 @@ function App() {
       return <PaymentPage onBack={() => navigateTo('ID Verification')} onSuccess={() => navigateTo(guestEnabled ? 'Guest Addition' : 'Convocation Pass')} />
     }
     if (activePage === 'Guest Addition') {
-      return <GuestAdditionPage key={maxGuestsAllowed} studentRegisterNumber={studentInfo.registerNumber} initialGuests={guests} maxGuests={maxGuestsAllowed} onBack={() => navigateTo('Payment')} onContinue={(updatedGuests) => { setGuests(updatedGuests); navigateTo('Convocation Pass') }} />
+      return <GuestAdditionPage key={`${queryStudentId}-${maxGuestsAllowed}`} studentRegisterNumber={studentInfo.registerNumber} initialGuests={guests} maxGuests={maxGuestsAllowed} onBack={() => navigateTo('Payment')} onSaveGuest={async (guest, index) => {
+        if (!queryToken || queryStudentId == null || !auth.loginResponse) throw new Error('Please sign in again to save guest details.')
+        const id = await saveConvocationGuest(queryToken, queryStudentId, auth.loginResponse.studentInfo.userDetails.userId, guest)
+        setGuests((current) => current.map((item, guestIndex) => guestIndex === index ? { ...guest, convocGuestId: id } : item))
+        return id
+      }} onContinue={(updatedGuests) => {
+        setGuests(updatedGuests)
+        navigateTo('Convocation Pass')
+      }} />
     }
     return (
       <ConvocationPassPage
@@ -271,15 +357,16 @@ function App() {
   }
 
   const unreadNotificationCount = notifications.filter((notification) => !notification.read).length
+  const ceremony = getCeremonyDetails(auth.loginResponse)
   const pageHeaderDetails: Partial<Omit<HeaderProps, 'activePage' | 'onOpenNavigation'>> = (() => {
     switch (activePage) {
       case 'Instructions':
         return {
           title: 'Instructions & Guidelines',
           subtitle: 'Read the essential procedures and important information carefully before attending the Graduation Day ceremony.',
-          eyebrow: 'GRADUATION DAY 2026',
+          eyebrow: ceremony.name,
           icon: 'file',
-          status: { label: '27 Nov 2026 · 11:00 AM', icon: 'calendar', tone: 'info' },
+          status: { label: ceremony.headerDate, icon: 'calendar', tone: 'info' },
         }
       case 'Notifications':
         return {

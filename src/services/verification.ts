@@ -1,7 +1,8 @@
 import type { ConvocationLoginResponse } from './auth'
+import { API_BASE_URL } from './api'
 
 // export const IDVS_CALLBACK_URL = 'https://convocation.demosrmt.com/face-verification-result'
-export const IDVS_CALLBACK_URL = 'https://manikandansugu.github.io/convocation/face-verification-result'
+export const IDVS_CALLBACK_URL = 'https://campustrustapi.demosrmt.com/convocation/face-verification-result'
 export type CallbackParams = Record<string, string>
 
 export function createExchangeRequest(params: CallbackParams, login: ConvocationLoginResponse) {
@@ -45,7 +46,7 @@ export function verificationPhotoUrl(body: unknown): string | undefined {
 }
 
 export async function exchangeVerificationCode(params: CallbackParams, login: ConvocationLoginResponse): Promise<unknown> {
-  const response = await fetch('https://campustrustapi.srmnec.com/api/convocationexchangecode', {
+  const response = await fetch(`${API_BASE_URL}/api/convocationexchangecode`, {
     method: 'POST',
     headers: { accept: '*/*', Authorization: `bearer ${login.token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(createExchangeRequest(params, login)),
@@ -60,7 +61,7 @@ export async function exchangeVerificationCode(params: CallbackParams, login: Co
 }
 
 export async function initiateFaceVerification(token: string, studentId: string | number, netId: string): Promise<unknown> {
-  const url = `https://campustrustapi.srmnec.com/api/initiatefaceverification/${encodeURIComponent(String(studentId))}/${encodeURIComponent(netId)}`
+  const url = `${API_BASE_URL}/api/initiatefaceverification/${encodeURIComponent(String(studentId))}/${encodeURIComponent(netId)}`
   const response = await fetch(url, {
     method: 'GET',
     headers: {

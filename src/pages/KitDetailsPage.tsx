@@ -1,6 +1,10 @@
+import { useEffect, useState } from 'react'
+import { useSelector } from 'react-redux'
 import { Icon, type IconName } from '../components/ui/Icon'
 import { REGISTRATION_ID, STUDENT } from '../config/student'
 import studentPhoto from '../assets/aadhithya-raj.jpg'
+import { getConvocationKitStatus, type ConvocationKitStatusRecord } from '../services/student'
+import type { RootState } from '../store'
 import type { Student } from '../types/registration'
 import type { CertificateStatus } from '../types/certificate'
 
@@ -17,34 +21,15 @@ interface IssuedKitItem {
   status: string
   description: string
   icon: IconName
+  completed: boolean
 }
 
-const ISSUED_KIT_ITEMS: IssuedKitItem[] = [
-  {
-    title: 'In-Person Face ID & Attendance',
-    status: 'Recorded 08:15 AM',
-    description: 'Campus entrance facial recognition check · No paper registration needed',
-    icon: 'shield',
-  },
-  {
-    title: 'Academic Gown',
-    status: 'Gown Issued',
-    description: 'Academic regalia gown (Size 40 / L) for ceremony procession',
-    icon: 'cap',
-  },
-  {
-    title: 'Breakfast Token',
-    status: 'Token Issued',
-    description: 'Token #BF-12001 · Valid for student and registered guest at Food Court 02',
-    icon: 'ticket',
-  },
-  {
-    title: 'Lunch Token',
-    status: 'Token Issued',
-    description: 'Token #LN-12001 · Valid after the ceremony and photo session at Food Court 02',
-    icon: 'ticket',
-  },
-]
+const parseSeatParts = (seatCode: string): [string, string] => {
+  const match = seatCode.trim().match(/^([A-Za-z]+)-?(\d+)$/)
+  if (match) return [match[1], match[2]]
+  const parts = seatCode.split('-')
+  return [parts[0] || 'A', parts[1] || '1']
+}
 
 export function KitDetailsPage({
   student = STUDENT,
@@ -53,40 +38,114 @@ export function KitDetailsPage({
   certificateStatus = { issued: false, received: false },
   onConfirmCertificateReceipt,
 }: KitDetailsPageProps) {
-  const [row = 'A', seat = '1'] = (student.seatNumber || 'A-1').split('-')
+  const [kitData, setKitData] = useState<ConvocationKitStatusRecord | null>(null)
+  const token = useSelector((state: RootState) => state.auth.loginResponse?.token)
+  const studentId = useSelector((state: RootState) => state.auth.loginResponse?.studentInfo.profileDetails.studentId)
+
+  useEffect(() => {
+    if (!token || !studentId) return
+    let cancelled = false
+    getConvocationKitStatus(token, studentId)
+      .then((record) => {
+        if (!cancelled && record) setKitData(record)
+      })
+      .catch(() => {
+        // Keep fallback kit status details if the API fails.
+      })
+    return () => { cancelled = true }
+  }, [token, studentId])
+
+  const displayName = kitData?.student_name || student.name
+  const displayRegNo = kitData?.stud_convoc_reg_no || student.registrationId || REGISTRATION_ID
+  const rawSeat = kitData?.stud_seat_no || (kitData?.seat_id != null ? String(kitData.seat_id) : '') || student.seatNumber || 'A-1'
+  const [parsedRow, parsedSeat] = parseSeatParts(rawSeat)
+  const row = kitData?.row || parsedRow
+  const seat = kitData?.seat != null ? String(kitData.seat) : parsedSeat
+  const block = kitData?.block || 'Front'
+  const gate = kitData?.gate || 'Gate 01'
+
+  const faceOk = Boolean(
+    kitData
+      ? (kitData.attendance_recorded ?? kitData.attendanceRecorded ?? kitData.is_face_verified ?? kitData.face_verified ?? kitData.faceVerifiedAtCheckin ?? true)
+      : true,
+  )
+  const gownOk = Boolean(kitData ? (kitData.is_gown_issued ?? kitData.gown_issued ?? kitData.gownIssued ?? true) : true)
+  const breakfastOk = Boolean(kitData ? (kitData.is_breakfast_token_issued ?? kitData.breakfast_token_issued ?? kitData.breakfastTokenIssued ?? true) : true)
+  const lunchOk = Boolean(kitData ? (kitData.is_lunch_token_issued ?? kitData.lunch_token_issued ?? kitData.lunchTokenIssued ?? true) : true)
+
+  const kitItems: IssuedKitItem[] = [
+    {
+      title: 'In-Person Face ID & Attendance',
+      status: faceOk ? `Recorded ${kitData?.checkin_time || kitData?.checkinTime || '08:15 AM'}` : 'Pending',
+      description: 'Campus entrance facial recognition check · No paper registration needed',
+      icon: 'shield',
+      completed: faceOk,
+    },
+    {
+      title: 'Academic Gown',
+      status: gownOk ? 'Gown Issued' : 'Pending',
+      description: 'Academic regalia gown (Size 40 / L) for ceremony procession',
+      icon: 'cap',
+      completed: gownOk,
+    },
+    {
+      title: 'Breakfast Token',
+      status: breakfastOk ? 'Token Issued' : 'Pending',
+      description: 'Token #BF-12001 · Valid for student and registered guest at Food Court 02',
+      icon: 'ticket',
+      completed: breakfastOk,
+    },
+    {
+      title: 'Lunch Token',
+      status: lunchOk ? 'Token Issued' : 'Pending',
+      description: 'Token #LN-12001 · Valid after the ceremony and photo session at Food Court 02',
+      icon: 'ticket',
+      completed: lunchOk,
+    },
+  ]
+
+  const completedCount = kitItems.filter((item) => item.completed).length
+  const apiDegreeIssued = Boolean(kitData?.is_degree_distributed ?? kitData?.degree_distributed ?? kitData?.degreeDistributed)
+  const effectiveCertificateStatus: CertificateStatus = apiDegreeIssued && !certificateStatus.issued
+    ? {
+        ...certificateStatus,
+        issued: true,
+        issuedAt: kitData?.degree_distributed_at || kitData?.degreeDistributedAt || certificateStatus.issuedAt,
+      }
+    : certificateStatus
 
   return (
     <div className="page prototype-page kit-details-page">
       <section className="panel student-kit-panel">
         <div className="student-kit-profile">
           <div className="student-kit-photo">
-            <img src={photoUrl || student.photoUrl || studentPhoto} alt={student.name} />
+            <img src={photoUrl || student.photoUrl || studentPhoto} alt={displayName} />
             <span><Icon name="check" size={13} /> Verified</span>
           </div>
 
           <div className="student-kit-identity">
             <div className="student-kit-title-row">
-              <h2>{student.name}</h2>
-              <span>{REGISTRATION_ID}</span>
+              <h2>{displayName}</h2>
+              <span>{displayRegNo}</span>
             </div>
             <p>{student.degree} · {student.program || student.department}</p>
             <div className="student-kit-seat-details">
-              <span><strong>BLOCK</strong> Front</span>
+              <span><strong>BLOCK</strong> {block}</span>
               <span><strong>ROW</strong> {row}</span>
               <span><strong>SEAT</strong> {seat}</span>
-              <span><strong>GATE</strong> Gate 01</span>
+              <span><strong>GATE</strong> {gate}</span>
             </div>
           </div>
         </div>
 
         <div className="student-kit-status-heading">
-          <h3>Attendance & Graduation Kit Status (4/4 Completed)</h3>
+          <h3>Attendance & Graduation Kit Status ({completedCount}/4 Completed)</h3>
         </div>
 
         <div className="student-kit-items">
-          {ISSUED_KIT_ITEMS.map((item) => (
+          {kitItems.map((item) => (
             <article className="student-kit-item" key={item.title}>
-              <span className="student-kit-item-icon"><Icon name="check" size={18} /></span>
+              <span className="student-kit-item-icon"><Icon name={item.completed ? 'check' : 'clock'} size={18} /></span>
               <div>
                 <div className="student-kit-item-title">
                   <h4>{item.title}</h4>
@@ -98,22 +157,22 @@ export function KitDetailsPage({
           ))}
         </div>
 
-        <section className={`student-certificate-status ${certificateStatus.staffAcknowledged ? 'completed' : certificateStatus.received ? 'received' : certificateStatus.issued ? 'issued' : 'pending'}`}>
+        <section className={`student-certificate-status ${effectiveCertificateStatus.staffAcknowledged ? 'completed' : effectiveCertificateStatus.received ? 'received' : effectiveCertificateStatus.issued ? 'issued' : 'pending'}`}>
           <div className="student-certificate-status-icon">
-            <Icon name={certificateStatus.staffAcknowledged ? 'check' : certificateStatus.received ? 'clock' : certificateStatus.issued ? 'award' : 'clock'} size={20} />
+            <Icon name={effectiveCertificateStatus.staffAcknowledged ? 'check' : effectiveCertificateStatus.received ? 'clock' : effectiveCertificateStatus.issued ? 'award' : 'clock'} size={20} />
           </div>
           <div className="student-certificate-status-copy">
             <div>
               <h3>Degree Certificate Status</h3>
-              <span>{certificateStatus.staffAcknowledged ? 'Handover Completed' : certificateStatus.received ? 'Awaiting Staff Acknowledgement' : certificateStatus.issued ? 'Certificate Issued' : 'Pending Staff Issuance'}</span>
+              <span>{effectiveCertificateStatus.staffAcknowledged ? 'Handover Completed' : effectiveCertificateStatus.received ? 'Awaiting Staff Acknowledgement' : effectiveCertificateStatus.issued ? 'Certificate Issued' : 'Pending Staff Issuance'}</span>
             </div>
             <p>
-              {certificateStatus.staffAcknowledged
-                ? `Receipt confirmation acknowledged by ${certificateStatus.staffAcknowledgedBy || 'assigned staff'}${certificateStatus.staffAcknowledgedAt ? ` on ${certificateStatus.staffAcknowledgedAt}` : ''}.`
-                : certificateStatus.received
-                  ? `You confirmed receipt${certificateStatus.receivedAt ? ` on ${certificateStatus.receivedAt}` : ''}. Your assigned staff member must now acknowledge your confirmation.`
-                : certificateStatus.issued
-                  ? `Issued by ${certificateStatus.issuedBy || 'assigned staff'}${certificateStatus.issuedAt ? ` on ${certificateStatus.issuedAt}` : ''}. Please confirm that you received it.`
+              {effectiveCertificateStatus.staffAcknowledged
+                ? `Receipt confirmation acknowledged by ${effectiveCertificateStatus.staffAcknowledgedBy || 'assigned staff'}${effectiveCertificateStatus.staffAcknowledgedAt ? ` on ${effectiveCertificateStatus.staffAcknowledgedAt}` : ''}.`
+                : effectiveCertificateStatus.received
+                  ? `You confirmed receipt${effectiveCertificateStatus.receivedAt ? ` on ${effectiveCertificateStatus.receivedAt}` : ''}. Your assigned staff member must now acknowledge your confirmation.`
+                : effectiveCertificateStatus.issued
+                  ? `Issued by ${effectiveCertificateStatus.issuedBy || 'assigned staff'}${effectiveCertificateStatus.issuedAt ? ` on ${effectiveCertificateStatus.issuedAt}` : ''}. Please confirm that you received it.`
                   : 'Your assigned staff member must mark the certificate as issued before you can confirm receipt.'}
             </p>
           </div>
@@ -121,10 +180,10 @@ export function KitDetailsPage({
             <button
               type="button"
               onClick={onConfirmCertificateReceipt}
-              disabled={!certificateStatus.issued || certificateStatus.received}
+              disabled={!effectiveCertificateStatus.issued || effectiveCertificateStatus.received}
             >
-              <Icon name={certificateStatus.received ? 'check' : 'award'} size={15} />
-              {certificateStatus.received ? 'Student Confirmation Submitted' : 'I have received the certificate successfully'}
+              <Icon name={effectiveCertificateStatus.received ? 'check' : 'award'} size={15} />
+              {effectiveCertificateStatus.received ? 'Student Confirmation Submitted' : 'I have received the certificate successfully'}
             </button>
           </div>
         </section>

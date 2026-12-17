@@ -21,7 +21,7 @@ interface LoginPageProps {
   ) => void
 }
 export function LoginPage({ onLogin }: LoginPageProps) {
-  const [role, setRole] = useState<UserRole>('student')
+  const [role] = useState<UserRole>('student')
 
   // Student Form State
   const [netId, setNetId] = useState('')
@@ -132,35 +132,10 @@ export function LoginPage({ onLogin }: LoginPageProps) {
 
       <section className="login-form-panel">
         <div className="login-form-wrap">
-          {/* Role Switcher Tabs */}
-          <div className="login-role-tabs" role="tablist" aria-label="Select user role">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={role === 'student'}
-              className={`login-role-tab ${role === 'student' ? 'active' : ''}`}
-              onClick={() => { setRole('student'); setStudentError('') }}
-            >
-              <Icon name="cap" size={16} />
-              <span>Student Portal</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={role === 'staff'}
-              className={`login-role-tab ${role === 'staff' ? 'active' : ''}`}
-              onClick={() => { setRole('staff'); setOperationsError('') }}
-            >
-              <Icon name="shield" size={16} />
-              <span>Faculty & Staff Desk</span>
-            </button>
-          </div>
-
           {/* Student Login Flow */}
           {role === 'student' && (
             <>
               <div className="login-form-heading">
-                <span className="login-role-tag">ONLINE STUDENT REGISTRATION</span>
                 <h2>Graduate Login</h2>
                 <p>Login with your NetID to access registration and generate your Graduation Day Pass</p>
               </div>

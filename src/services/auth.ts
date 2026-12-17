@@ -1,7 +1,8 @@
 import type { Student } from '../types/registration'
+import { API_BASE_URL } from './api'
 
 export const LOGIN_RESPONSE_KEY = 'convocation-login-response'
-const LOGIN_URL = 'https://campustrustapi.srmnec.com/api/convocationlogin'
+const LOGIN_URL = `${API_BASE_URL}/api/convocationlogin`
 
 interface LoginProfile {
   studentId: number
@@ -16,6 +17,15 @@ interface LoginProfile {
   profilePicPath: string | null
   photoBase64: string | null
   [key: string]: unknown
+}
+
+export interface ConvocationLocationDetails {
+  convocation_name?: string | null
+  convocation_date?: string | null
+  convocation_start_at?: string | null
+  convocation_end_at?: string | null
+  venue_address?: string | null
+  venue_name?: string | null
 }
 
 export interface ConvocationLoginResponse {
@@ -34,7 +44,7 @@ export interface ConvocationLoginResponse {
     }
     profileDetails: LoginProfile
     userAccess: unknown[]
-    LocationDetails: unknown[]
+    LocationDetails: ConvocationLocationDetails | ConvocationLocationDetails[] | null
   }
 }
 

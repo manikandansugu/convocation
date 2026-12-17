@@ -11,6 +11,8 @@ export interface QueryMessage {
 
 export interface StudentQuery {
   id: string
+  ticketId?: string
+  replyCount?: number
   category: string
   subject: string
   email: string

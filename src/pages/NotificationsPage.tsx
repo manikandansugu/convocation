@@ -5,6 +5,9 @@ import type { StudentQuery } from '../types/queries'
 
 interface NotificationsPageProps {
   notifications: ConvocationNotification[]
+  loading?: boolean
+  error?: string
+  onRetry?: () => void
   queries: StudentQuery[]
   onMarkRead: (id: string) => void
   onMarkAllRead: () => void
@@ -15,7 +18,7 @@ type NotificationFilter = 'All' | NotificationCategory | 'Queries'
 
 const FILTERS: NotificationFilter[] = ['All', 'Announcement', 'Alert', 'Reminder', 'Queries']
 
-export function NotificationsPage({ notifications, queries, onMarkRead, onMarkAllRead, onOpenQueries }: NotificationsPageProps) {
+export function NotificationsPage({ notifications, loading = false, error = '', onRetry, queries, onMarkRead, onMarkAllRead, onOpenQueries }: NotificationsPageProps) {
   const [filter, setFilter] = useState<NotificationFilter>('All')
   const announcementFirstNotifications = [...notifications].sort((a, b) => {
     const aPriority = a.category === 'Announcement' ? 0 : 1
@@ -53,6 +56,9 @@ export function NotificationsPage({ notifications, queries, onMarkRead, onMarkAl
       </div>
 
       <div className="notification-list">
+        {filter !== 'Queries' && loading && <p className="panel" role="status">Loading notifications…</p>}
+        {filter !== 'Queries' && !loading && error && <div className="panel"><p role="alert">{error}</p><button type="button" onClick={onRetry}>Retry</button></div>}
+        {!loading && !error && visibleItemCount === 0 && <p className="panel">No updates to display.</p>}
         {visibleNotifications.map((notification) => (
           <article key={notification.id} className={`notification-card panel ${notification.category.toLowerCase()} ${notification.read ? 'read' : 'unread'}`}>
             <div className="notification-card-icon">
@@ -66,7 +72,7 @@ export function NotificationsPage({ notifications, queries, onMarkRead, onMarkAl
               </div>
               <h2>{notification.title}</h2>
               <p>{notification.message}</p>
-              <span className="notification-audience"><Icon name="user" size={13} /> Sent to {notification.audience}</span>
+              {notification.audience && <span className="notification-audience"><Icon name="user" size={13} /> Sent to {notification.audience}</span>}
             </div>
             {!notification.read && <button type="button" className="notification-read-button" onClick={() => onMarkRead(notification.id)}>Mark as read</button>}
           </article>
