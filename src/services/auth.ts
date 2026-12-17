@@ -111,7 +111,7 @@ export async function loginStudent(userName: string, password: string): Promise<
     const response = await fetch(LOGIN_URL, {
       method: 'POST',
       headers: { accept: '*/*', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userName: userName.trim(), password, isEncrypted: true, loginType: 1, userType: 1 }),
+      body: JSON.stringify({ userName: userName.trim().toLowerCase(), password, isEncrypted: true, loginType: 1, userType: 1 }),
       signal: controller.signal,
     })
     const body = await response.json().catch(() => null)

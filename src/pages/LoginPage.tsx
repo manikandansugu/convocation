@@ -40,8 +40,12 @@ export function LoginPage({ onLogin }: LoginPageProps) {
     event.preventDefault()
     if (isSubmitting) return
     setStudentError('')
-    if (!netId.trim() || !password) {
-      setStudentError('Please enter your Student ID and password.')
+    if (!netId.trim()) {
+      setStudentError('Please enter your Student ID.')
+      return
+    }
+    if (!password.trim()) {
+      setStudentError('Please enter your password.')
       return
     }
     setIsSubmitting(true)
@@ -145,11 +149,15 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                     <Icon name="user" size={21} />
                     <input
                       value={netId}
-                      onChange={(event) => setNetId(event.target.value)}
+                      onChange={(event) => { setNetId(event.target.value.toLowerCase()); setStudentError('') }}
                       placeholder="Student ID"
                       disabled={isSubmitting}
                       aria-label="NetID"
                       autoComplete="username"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      required
                     />
                   </div>
 
@@ -157,11 +165,13 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                     <Icon name="lock" size={21} />
                     <input
                       type={showPassword ? 'text' : 'password'}
+                      id="student-login-password"
                       value={password}
-                      onChange={(event) => setPassword(event.target.value)}
+                      onChange={(event) => { setPassword(event.target.value); setStudentError('') }}
                       placeholder="Password"
                       aria-label="Password"
                       autoComplete="current-password"
+                      required
                       disabled={isSubmitting}
                     />
                     <button
@@ -169,8 +179,12 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                       className="password-toggle"
                       onClick={() => setShowPassword((visible) => !visible)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      title={showPassword ? 'Hide password' : 'Show password'}
+                      aria-controls="student-login-password"
+                      aria-pressed={showPassword}
+                      disabled={isSubmitting}
                     >
-                      <Icon name={showPassword ? 'eye' : 'eye-off'} size={19} />
+                      <Icon name={showPassword ? 'eye-off' : 'eye'} size={19} />
                     </button>
                   </div>
 
