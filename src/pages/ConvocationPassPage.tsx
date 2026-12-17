@@ -11,7 +11,6 @@ import type { Guest, Student } from '../types/registration'
 import studentPhoto from '../assets/aadhithya-raj.jpg'
 import convocationLogo from '../assets/srm-convocation-logo.png'
 
-const QR_TARGET_URL = 'https://neccampus.srmtech.com/'
 const PASS_EXPORT_WIDTH = 720
 const PASS_EXPORT_HEIGHT = 524
 
@@ -49,7 +48,7 @@ function PersonPass({ name, label, relationship, index, photoUrl, student, guest
   const isPrimaryStudent = index === 0
   const qrValue = isPrimaryStudent
     ? passData?.stud_convoc_reg_no?.trim()
-    : `${QR_TARGET_URL}?pass=${encodeURIComponent(passId)}`
+    : guestData?.guest_convoc_reg_no?.trim()
   const entryQr = qrValue
     ? <QRCodeSVG value={qrValue} size={150} level="H" includeMargin title={'Entry QR for ' + name} />
     : <span>QR not available</span>
@@ -130,9 +129,7 @@ function PersonPass({ name, label, relationship, index, photoUrl, student, guest
             </div>
 
             <aside className="ceremonial-pass-qr person-pass-qr">
-              {isPrimaryStudent ? entryQr : <a href={QR_TARGET_URL} target="_blank" rel="noreferrer" aria-label={'Open entry QR for ' + name}>
-                {entryQr}
-              </a>}
+              {entryQr}
               <span>SCAN AT ENTRY</span>
             </aside>
           </div>
