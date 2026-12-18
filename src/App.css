@@ -3596,6 +3596,9 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
   gap: 8px;
 }
 
+.venue-page > .panel { padding: clamp(14px, 2vw, 26px); }
+.venue-page .instructions-venue-locations { margin: 0; }
+
 .instructions-venue-locations {
   margin-top: 18px;
   margin-left: 58px;
@@ -3751,6 +3754,7 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
 }
 
 @media (max-width: 700px) {
+  .instructions-venue-locations { grid-template-columns: 1fr; }
   .instructions-section-desc,
   .instructions-items-list,
   .instructions-crucial-list,
@@ -4715,7 +4719,10 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
 .student-kit-item-title h4 { margin: 0; color: #111827; font-size: 14px; font-weight: 800; }
 .student-kit-item-title > span { padding: 5px 9px; border: 1px solid #9aefba; border-radius: 999px; color: #167c3c; background: #eafbf0; display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 800; }
 .student-kit-item p { margin: 7px 0 0; color: #64748b; font-size: 14px; line-height: 1.5; }
-.student-certificate-status { margin-top: 22px; padding: 20px 22px; border: 1px solid #fecaca; border-radius: 13px; background: #fffafa; display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+.student-kit-item.pending { border-color: #f0c36a; background: #fffaf0; }
+.student-kit-item.pending .student-kit-item-icon,
+.student-kit-item.pending .student-kit-item-title > span { border-color: #f0c36a; color: #9a5b00; background: #fff0c7; }
+.student-certificate-status { padding: 20px 22px; border: 1px solid #fecaca; border-radius: 13px; background: #fffafa; display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 16px; }
 .student-certificate-status.issued { border-color: #bfdbfe; background: #f8fbff; }
 .student-certificate-status.received { border-color: #f0c36a; background: #fffaf0; }
 .student-certificate-status.completed { border-color: #93efb5; background: #fbfffc; }

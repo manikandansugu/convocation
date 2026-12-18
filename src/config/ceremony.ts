@@ -1,0 +1,1 @@
+export const CONVOCATION_DATE = '10-01-2026'

@@ -3,6 +3,7 @@ import type { LoginUserAccess } from '../services/auth'
 
 export type PageId =
   | 'Instructions'
+  | 'Venue'
   | 'Notifications'
   | 'Queries & Support'
   | 'Seating'
@@ -25,6 +26,7 @@ export interface NavigationItem {
 
 export const pageRoutes: Record<PageId, string> = {
   Instructions: '/instructions',
+  Venue: '/convocation/venue',
   Notifications: '/notifications',
   'Queries & Support': '/queries',
   Seating: '/seating',
@@ -41,8 +43,11 @@ export const pageRoutes: Record<PageId, string> = {
   'Photo Gallery': '/photo-gallery',
 }
 
+const venueItem = { label: 'Venue', icon: 'location' } as const
+
 export const navigationItems: NavigationItem[] = [
   { label: 'Instructions', icon: 'file' },
+  venueItem,
   { label: 'Notifications', icon: 'bell' },
   { label: 'Student Information', icon: 'user' },
   { label: 'Graduation Kit Status', icon: 'tag' },
@@ -86,6 +91,11 @@ export function getBackendNavigation(access: LoginUserAccess[] | undefined, base
       ?? (Object.keys(pageRoutes) as PageId[]).find((key) => path === pageRoutes[key] || path.endsWith(`/convocation${pageRoutes[key]}`))
     if (!page || items.some((item) => item.path === path || item.page === page)) continue
     items.push({ page, label, path, icon: navigationItems.find((item) => item.label === page)?.icon ?? 'file' })
+  }
+  // Keep Venue beside Instructions until it is included in the student menu.
+  const instructionsIndex = items.findIndex((item) => item.page === 'Instructions')
+  if (instructionsIndex >= 0 && !items.some((item) => item.page === 'Venue' || item.path === pageRoutes.Venue)) {
+    items.splice(instructionsIndex + 1, 0, { ...venueItem, page: 'Venue', path: pageRoutes.Venue })
   }
   return items
 }

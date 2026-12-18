@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Icon } from '../components/ui/Icon'
+import { VenueLocations } from '../components/VenueLocations'
+import { CONVOCATION_DATE } from '../config/ceremony'
 import type { RootState } from '../store'
 import { saveGuestConsent } from '../services/student'
 
@@ -29,7 +31,7 @@ export function InstructionsPage({ onStartRegistration, guestEnabled = true }: I
           <span><Icon name="calendar" size={22} /></span>
           <div>
             <small>CEREMONY DATE</small>
-            <strong>03-01-2027</strong>
+            <strong>{CONVOCATION_DATE}</strong>
           </div>
         </div>
         <div>
@@ -150,34 +152,7 @@ export function InstructionsPage({ onStartRegistration, guestEnabled = true }: I
           </li>
         </ul>
 
-        {/* Venue Maps & Parking Cards */}
-        <div className="instructions-venue-locations">
-          <div className="instructions-venue-box">
-            <span className="venue-type">LUNCH VENUE</span>
-            <h4>Sannasi Hostel</h4>
-            <a
-              href="https://maps.app.goo.gl/GAxoaVyLgXdR3VEc8"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="map-link"
-            >
-              <Icon name="map" size={14} /> View Location on Google Maps
-            </a>
-          </div>
-
-          <div className="instructions-venue-box">
-            <span className="venue-type">CAR PARKING</span>
-            <h4>Playground (In front of Dr. T. P. Ganesan Auditorium)</h4>
-            <a
-              href="https://goo.gl/maps/A2oZrTT8pBSL1cLfA"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="map-link"
-            >
-              <Icon name="map" size={14} /> View Parking Location on Google Maps
-            </a>
-          </div>
-        </div>
+        <VenueLocations />
       </section>
 
       {/* 03 | Auditorium Conduct */}

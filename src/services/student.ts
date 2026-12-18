@@ -129,6 +129,11 @@ export interface ConvocationKitStatusRecord {
   is_breakfast_token_issued?: boolean | null
   breakfast_token_issued?: boolean | null
   breakfastTokenIssued?: boolean | null
+  is_auditorium_entry?: boolean | null
+  admitted_at_gate?: boolean | null
+  admittedAtGate?: boolean | null
+  auditorium_entry_time?: string | null
+  auditoriumEntryTime?: string | null
   is_lunch_token_issued?: boolean | null
   lunch_token_issued?: boolean | null
   lunchTokenIssued?: boolean | null

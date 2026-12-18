@@ -4,6 +4,7 @@ import { toPng } from 'html-to-image'
 import JSZip from 'jszip'
 import { QRCodeSVG } from 'qrcode.react'
 import { Icon } from '../components/ui/Icon'
+import { CONVOCATION_DATE } from '../config/ceremony'
 import { REGISTRATION_ID, STUDENT } from '../config/student'
 import { generateConvocationStudentPass, passPhotoUrl, type ConvocationGuestDetail, type ConvocationStudentPassRecord } from '../services/student'
 import type { RootState } from '../store'
@@ -120,7 +121,7 @@ function PersonPass({ name, label, relationship, index, photoUrl, student, guest
               </>}
               <div className="ceremonial-detail">
                 <span>DATE</span>
-                <strong>{student.graduationDate || '27 November 2026'}</strong>
+                <strong>{student.graduationDate || CONVOCATION_DATE}</strong>
               </div>
               <div className="ceremonial-detail ceremonial-detail-wide">
                 <span>VENUE</span>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Header, type HeaderProps } from './components/layout/Header'
 import { Sidebar } from './components/layout/Sidebar'
+import { CONVOCATION_DATE } from './config/ceremony'
 import { getBackendNavigation, pageRoutes, type PageId } from './config/navigation'
 import { ConvocationPassPage } from './pages/ConvocationPassPage'
 import { GuestAdditionPage } from './pages/GuestAdditionPage'
@@ -9,6 +10,7 @@ import { IdentityVerificationPage } from './pages/IdentityVerificationPage'
 import { FaceVerificationCallbackPage } from './pages/FaceVerificationCallbackPage'
 import { FaceVerificationConsentPage } from './pages/FaceVerificationConsentPage'
 import { InstructionsPage } from './pages/InstructionsPage'
+import { VenuePage } from './pages/VenuePage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { QueriesPage } from './pages/QueriesPage'
 import { SeatingLayoutPage } from './pages/SeatingLayoutPage'
@@ -197,6 +199,9 @@ function App() {
     if (activePage === 'Instructions') {
       return <InstructionsPage guestEnabled={guestEnabled} onStartRegistration={() => navigateTo('Student Information')} />
     }
+    if (activePage === 'Venue') {
+      return <VenuePage />
+    }
     if (activePage === 'Seating' || activePage === 'Seating Layout') {
       return <SeatingLayoutPage />
     }
@@ -374,7 +379,15 @@ function App() {
           subtitle: 'Read the essential procedures and important information carefully before attending the Graduation Day ceremony.',
           eyebrow: ceremony.name,
           icon: 'file',
-          status: { label: '03-01-2027 · 10:00 AM', icon: 'calendar', tone: 'info' },
+          status: { label: `${CONVOCATION_DATE} · 10:00 AM`, icon: 'calendar', tone: 'info' },
+        }
+      case 'Venue':
+        return {
+          title: 'Venue',
+          subtitle: 'Find the lunch venue and car parking on Google Maps.',
+          eyebrow: 'CONVOCATION 2026',
+          icon: 'location',
+          hideStatus: true,
         }
       case 'Notifications':
         return {

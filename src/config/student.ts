@@ -1,5 +1,6 @@
 import type { COEStudent, Student } from '../types/registration'
 import aadhithyaPhoto from '../assets/aadhithya-raj.jpg'
+import { CONVOCATION_DATE } from './ceremony'
 
 export const COE_APPROVED_STUDENTS: COEStudent[] = [
   {
@@ -102,7 +103,7 @@ export const STUDENT: Student = {
   kitCounter: 'Counter 01 (Ground Floor)',
   parkingVenue: 'Parking Zone P1',
   lunchVenue: 'Food Court 02',
-  graduationDate: '27 November 2026 · 09:30 AM',
+  graduationDate: `${CONVOCATION_DATE} · 09:30 AM`,
   attendanceMode: 'in_person',
   coeApproved: true,
   photoUrl: aadhithyaPhoto,

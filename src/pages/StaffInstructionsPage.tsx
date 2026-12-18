@@ -1,4 +1,5 @@
 import { Icon } from '../components/ui/Icon'
+import { CONVOCATION_DATE } from '../config/ceremony'
 
 export function StaffInstructionsPage({ guestEnabled = true }: { guestEnabled?: boolean }) {
   return (
@@ -9,7 +10,7 @@ export function StaffInstructionsPage({ guestEnabled = true }: { guestEnabled?: 
           <span><Icon name="calendar" size={22} /></span>
           <div>
             <small>CEREMONY DATE</small>
-            <strong>27 November 2026</strong>
+            <strong>{CONVOCATION_DATE}</strong>
           </div>
         </div>
         <div>

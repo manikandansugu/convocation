@@ -1,3 +1,5 @@
+import { CONVOCATION_DATE } from './ceremony'
+
 export interface StaffMember {
   name: string
   employeeId: string
@@ -93,7 +95,7 @@ const CONVOCATION_DETAILS = {
   graduationType: 'Distance',
   degreeMode: 'Full Time',
   convocationName: 'Annual Convocation 2026',
-  convocationDate: '27 November 2026',
+  convocationDate: CONVOCATION_DATE,
   venueName: 'Dr. T. P. Ganesan Auditorium',
   venueAddress: 'SRM Institute of Science and Technology, Kattankulathur, Chennai — 603203',
   registered: true,
