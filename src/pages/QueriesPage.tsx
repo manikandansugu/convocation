@@ -129,7 +129,7 @@ export function QueriesPage({ queries, token, loading = false, error = '', onRet
               <span>Attach photo or file (optional)</span>
               <div className="query-attachment-input">
                 <Icon name="file" size={16} />
-                <input key={attachmentInputKey} type="file" disabled={submitting} accept={ATTACHMENT_ACCEPT} aria-describedby="query-attachment-help" onChange={(event) => {
+                <input key={attachmentInputKey} type="file" disabled={submitting} accept={ATTACHMENT_ACCEPT} onChange={(event) => {
                   const file = event.target.files?.[0] ?? null
                   if (file && !isSupportedAttachment(file)) {
                     setAttachment(null)
@@ -141,7 +141,6 @@ export function QueriesPage({ queries, token, loading = false, error = '', onRet
                   setSubmitError('')
                 }} />
               </div>
-              <small id="query-attachment-help">PNG, JPEG or PDF only. File upload integration is pending.</small>
               {attachment && <span className="query-attachment-name">{attachment.name} ({Math.ceil(attachment.size / 1024)} KB) <button type="button" disabled={submitting} onClick={(event) => {
                 event.preventDefault()
                 setAttachment(null)
