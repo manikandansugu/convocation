@@ -33,6 +33,7 @@ import { getConvocationQueries, saveConvocationQuery } from './services/queries'
 import { saveConvocationGuest } from './services/guests'
 import type { CertificateStatus, CertificateStatusMap } from './types/certificate'
 import './App.css'
+import './styles/typography.css'
 
 const DEFAULT_GUESTS: Guest[] = [
   { name: '', relationship: '', aadhaarNumber: '' },

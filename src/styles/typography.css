@@ -1,0 +1,57 @@
+/* Typography measured from the CampusTrust staff seating reference. */
+.app-shell {
+  --ui-font-body: 13px;
+  --ui-font-heading: 16px;
+  --ui-font-secondary: 12px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: var(--ui-font-body);
+}
+
+.app-shell .topbar-title {
+  font-size: var(--ui-font-heading) !important;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.app-shell :is(.page, .staff-page-content) :is(h1, h2, h3, h4):not(.ceremonial-pass *) {
+  font-size: var(--ui-font-heading) !important;
+  line-height: 1.35;
+}
+
+.app-shell :is(.page, .staff-page-content) :is(p, button, input, select, textarea, label, label span, th, td, dd, .readonly-field):not(.ceremonial-pass *),
+.app-shell .main-nav button,
+.app-shell .topbar-page-heading p,
+.app-shell .topbar-page-heading > div > span,
+.app-shell .topbar-actions,
+.app-shell .topbar-actions :is(button, span),
+.app-shell .student-card strong {
+  font-size: var(--ui-font-body) !important;
+}
+
+.app-shell :is(.page, .staff-page-content) :is(small, dt):not(.ceremonial-pass *),
+.app-shell .student-card span,
+.app-shell .seating-roster-list small {
+  font-size: var(--ui-font-secondary) !important;
+}
+
+.app-shell :is(.eyebrow, .section-tag),
+.app-shell .seating-roster-list strong,
+.app-shell .student-summary strong,
+.app-shell .student-information-field strong,
+.app-shell .student-information-link,
+.app-shell .readonly-field,
+.app-shell .attendee-summary strong,
+.app-shell .order-summary dd,
+.app-shell .roster-drawer-section dd {
+  font-size: var(--ui-font-body) !important;
+}
+
+.app-shell .seating-roster-list small { line-height: 1.35; }
+.app-shell .staff-topbar-signout-btn { font-size: 11px !important; }
+
+/* Compact branding matches the reference's approximately 145px wordmark. */
+.app-shell .brand { gap: 8px; }
+.app-shell .brand-mark { width: 32px; height: 32px; flex: 0 0 32px; }
+.app-shell .brand-mark img { width: 32px; height: 32px; object-fit: contain; }
+.app-shell .brand-copy strong { font-size: 16px; }
+.app-shell .brand-copy .brand-subtitle { margin-top: 5px; font-size: 10px; letter-spacing: 1.5px; }

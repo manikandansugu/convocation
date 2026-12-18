@@ -17,6 +17,10 @@ interface QueriesPageProps {
 }
 
 const ATTACHMENT_ACCEPT = '.png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf'
+const ticketLabel = (query: StudentQuery) => {
+  const id = query.ticketId || query.id
+  return /^q/i.test(id) ? id : `Q${id}`
+}
 const isSupportedAttachment = (file: File) => {
   const extension = file.name.split('.').pop()?.toLowerCase()
   const expectedType = extension === 'png' ? 'image/png'
@@ -168,9 +172,9 @@ export function QueriesPage({ queries, token, loading = false, error = '', onRet
           <article className="panel query-ticket-detail-panel">
             <header className="query-ticket-detail-header">
               <div>
-                <div className="query-ticket-detail-meta"><span className="query-ticket-id">{selectedQuery.ticketId || selectedQuery.id}</span><span className="query-ticket-category">{selectedQuery.category}</span></div>
+                <div className="query-ticket-detail-meta"><span className="query-ticket-id">{ticketLabel(selectedQuery)}</span><span className="query-ticket-category">{selectedQuery.category}</span></div>
                 <h2>{selectedQuery.subject}</h2>
-                <p>Raised {selectedQuery.createdAt}{selectedQuery.email && ` · Responses sent to ${selectedQuery.email}`}</p>
+                {selectedQuery.email && <p>Responses sent to {selectedQuery.email}</p>}
                 {selectedQuery.attachmentName && <span className="query-attachment-name"><Icon name="file" size={13} /> Attached: {selectedQuery.attachmentName}</span>}
               </div>
               <span>{selectedQuery.messages.length} {selectedQuery.messages.length === 1 ? 'comment' : 'comments'}</span>
@@ -226,17 +230,16 @@ export function QueriesPage({ queries, token, loading = false, error = '', onRet
           <div className="query-history-heading"><div><p className="eyebrow">MY QUERIES</p><h2>Support History</h2></div><span>{queries.length} tickets</span></div>
           <div className="query-ticket-table-wrap panel">
             <table className="query-ticket-table">
-              <thead><tr><th>Ticket ID</th><th>Subject</th><th>Category</th><th>Raised</th><th>Status</th><th>Replies</th><th>Action</th></tr></thead>
+              <thead><tr><th>Ticket ID</th><th>Subject</th><th>Category</th><th>Status</th><th>Replies</th><th>Action</th></tr></thead>
               <tbody>
-                {loading ? <tr><td colSpan={7} role="status">Loading support history…</td></tr>
-                  : error ? <tr><td colSpan={7}><span role="alert">{error}</span> <button type="button" className="query-view-button" onClick={onRetry}>Retry</button></td></tr>
-                  : queries.length === 0 ? <tr><td colSpan={7}>No queries submitted yet.</td></tr>
+                {loading ? <tr><td colSpan={6} role="status">Loading support history…</td></tr>
+                  : error ? <tr><td colSpan={6}><span role="alert">{error}</span> <button type="button" className="query-view-button" onClick={onRetry}>Retry</button></td></tr>
+                  : queries.length === 0 ? <tr><td colSpan={6}>No queries submitted yet.</td></tr>
                   : queries.map((query) => (
                   <tr className="query-table-row" key={query.id}>
-                    <td><span className="query-ticket-id">{query.ticketId || query.id}</span></td>
+                    <td><span className="query-ticket-id">{ticketLabel(query)}</span></td>
                     <td><strong className="query-table-subject">{query.subject}</strong></td>
                     <td><span className="query-ticket-category">{query.category}</span></td>
-                    <td><span className="query-table-date">{query.createdAt}</span></td>
                     <td><span className={`query-ticket-status ${query.status.toLowerCase()}`}>{query.status}</span></td>
                     <td><span className="query-table-replies">{query.replyCount ?? query.messages.length}</span></td>
                     <td><button type="button" className="query-view-button" onClick={() => setSelectedQueryId(query.id)}>View <Icon name="arrow" size={14} /></button></td>

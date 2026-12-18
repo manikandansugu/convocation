@@ -498,9 +498,9 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
   --shadow: 0 2px 7px rgba(15, 23, 42, .09);
 }
 
-.app-shell { --app-header-height: 92px; background: var(--surface); }
+.app-shell { --app-header-height: 92px; --sidebar-width: 280px; background: var(--surface); }
 .sidebar {
-  width: 296px;
+  width: var(--sidebar-width);
   height: 100vh;
   height: 100dvh;
   bottom: auto;
@@ -593,7 +593,7 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
   color: #0b315e;
   background: #d9e9fb;
 }
-.student-card strong { color: #f7faff; font-size: 14px; }
+.student-card strong { display: block; white-space: nowrap; color: #f7faff; font-size: 14px; }
 .student-card span { color: #9db0c8; font-size: 14px; }
 
 .sidebar-collapse-button {
@@ -631,7 +631,7 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
 .sidebar.collapsed .student-card { justify-content: center; margin-inline: -12px; padding-inline: 0; }
 .sidebar.collapsed .profile-popup { position: fixed; left: 96px; right: auto; bottom: 24px; width: 270px; box-sizing: border-box; }
 .sidebar.collapsed .profile-popup::after { display: none; }
-.main-content { margin-left: 296px; background: var(--surface); transition: margin-left .22s ease; }
+.main-content { margin-left: var(--sidebar-width); background: var(--surface); transition: margin-left .22s ease; }
 .main-content.sidebar-collapsed { margin-left: 84px; }
 .topbar {
   position: sticky;
@@ -858,16 +858,16 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
 }
 
 @media (max-width: 1040px) {
-  .sidebar { width: 250px; }
-  .main-content { margin-left: 250px; }
+  .sidebar { width: var(--sidebar-width); }
+  .main-content { margin-left: var(--sidebar-width); }
   .registration-layout, .payment-layout { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
-  .sidebar { width: 280px; height: 100dvh; max-height: 100dvh; }
+  .sidebar { width: min(260px, calc(100vw - 40px)); height: 100dvh; max-height: 100dvh; }
   .sidebar .main-nav { flex: 1 1 0%; height: 0; min-height: 0; }
   .sidebar-footer { flex-shrink: 0; }
   .main-content { margin-left: 0; }
-  .sidebar.collapsed { width: 280px; padding: 28px 16px 24px; }
+  .sidebar.collapsed { width: min(260px, calc(100vw - 40px)); padding: 28px 16px 24px; }
   .sidebar, .sidebar.collapsed { padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
   .main-content.sidebar-collapsed { margin-left: 0; }
   .sidebar-collapse-button { display: none; }
