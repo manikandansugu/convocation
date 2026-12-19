@@ -336,10 +336,15 @@ function App() {
       return <PaymentPage onBack={() => navigateTo('ID Verification')} onSuccess={() => navigateTo(guestEnabled ? 'Guest Addition' : 'Convocation Pass')} />
     }
     if (activePage === 'Guest Addition') {
-      return <GuestAdditionPage key={`${queryStudentId}-${maxGuestsAllowed}`} studentRegisterNumber={studentInfo.registerNumber} initialGuests={guests} maxGuests={maxGuestsAllowed} onBack={() => navigateTo('Payment')} onSaveGuest={async (guest, index) => {
-        if (!queryToken || queryStudentId == null || !auth.loginResponse) throw new Error('Please sign in again to save guest details.')
-        const id = await saveConvocationGuest(queryToken, queryStudentId, auth.loginResponse.studentInfo.userDetails.userId, guest)
-        setGuests((current) => current.map((item, guestIndex) => guestIndex === index ? { ...guest, convocGuestId: id } : item))
+      const studentId = auth.loginResponse?.studentInfo.profileDetails.studentId
+      return <GuestAdditionPage key={`${studentId}-${maxGuestsAllowed}`} studentRegisterNumber={studentInfo.registerNumber} initialGuests={guests} maxGuests={maxGuestsAllowed} onBack={() => navigateTo('Payment')} onSaveGuest={async (guest, index, files) => {
+        if (!queryToken || !studentId || !auth.loginResponse) throw new Error('Please sign in again to save guest details.')
+        const id = await saveConvocationGuest(queryToken, studentId, auth.loginResponse.studentInfo.userDetails.userId, guest, files)
+        setGuests((current) => {
+          const saved = [...current]
+          saved[index] = { ...guest, convocGuestId: id }
+          return saved
+        })
         return id
       }} onContinue={(updatedGuests) => {
         setGuests(updatedGuests)
@@ -359,6 +364,7 @@ function App() {
   }
 
   const logout = () => {
+    setGuests(DEFAULT_GUESTS)
     window.sessionStorage.removeItem(SESSION_KEY)
     window.sessionStorage.removeItem(LOGIN_RESPONSE_KEY)
     dispatch(loggedOut())

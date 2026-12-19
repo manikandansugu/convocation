@@ -1,9 +1,16 @@
 export interface Guest {
   mobile?: string
+  photoPreview?: string
   convocGuestId?: number
   name: string
   relationship: string
   aadhaarNumber: string
+}
+
+export interface GuestFiles {
+  photo?: File
+  front?: File
+  back?: File
 }
 
 export interface Student {

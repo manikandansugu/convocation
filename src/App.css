@@ -1903,9 +1903,10 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
 .person-pass-qr strong, .person-pass-qr span { font-size: 14px; }
 .single-pass-download { font-size: 14px; }
 
-/* Guest Aadhaar upload and prototype OCR */
+/* Guest photos and Aadhaar previews */
 .guest-person-content { min-width: 0; }
 .aadhaar-section {
+  container-type: inline-size;
   margin-top: 17px;
   padding-top: 17px;
   border-top: 1px solid #e0e6ee;
@@ -1930,7 +1931,7 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
   font-weight: 750;
   white-space: nowrap;
 }
-.aadhaar-upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.aadhaar-upload-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .aadhaar-upload {
   padding: 10px;
   border: 1px dashed #bfcbd9;
@@ -1945,7 +1946,7 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
   align-items: center;
   cursor: pointer;
 }
-.aadhaar-upload:hover { border-color: #1769e8; background: #f7fbff; }
+.aadhaar-upload:hover, .aadhaar-upload:focus-within { border-color: #1769e8; background: #f7fbff; }
 .aadhaar-upload > input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .aadhaar-preview {
   width: 100%;
@@ -1969,7 +1970,7 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
   justify-content: center;
   gap: 7px;
 }
-.aadhaar-empty-preview small { font-size: 14px; }
+.aadhaar-empty-preview small { max-width: 95%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .aadhaar-upload-trigger > strong { margin-top: 10px; color: #175b9e; display: flex; align-items: center; gap: 6px; font-size: 14px; }
 .aadhaar-upload-trigger > small { margin-top: 4px; color: #8b96a6; font-size: 14px; }
 .remove-aadhaar {
@@ -1984,6 +1985,32 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
   cursor: pointer;
 }
 .remove-aadhaar:hover { border-color: #dc7777; background: #ffeaea; }
+.guest-photo .aadhaar-preview { position: relative; padding: 0; border: 1px solid #d5dfeb; cursor: zoom-in; }
+.guest-photo .aadhaar-preview .icon { position: absolute; right: 6px; bottom: 6px; padding: 4px; width: 25px; height: 25px; color: #fff; background: #102945cc; border-radius: 5px; }
+.guest-photo-actions { margin-top: 10px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.guest-photo-actions button, .guest-photo-dialog button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #c3d9f6;
+  border-radius: 7px;
+  color: #175b9e;
+  background: #f1f7ff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.guest-photo-actions button:first-child, .guest-photo-dialog > button { color: white; background: #1769e8; border-color: #1769e8; }
+.guest-photo button:disabled { opacity: .6; cursor: default; }
+.aadhaar-upload [role="alert"] { margin: 8px 0 0; color: #b42318; text-align: center; }
+.guest-photo-dialog { margin: auto; padding: 16px; width: min(480px, 92vw); border: 0; border-radius: 14px; color: var(--ink); box-shadow: var(--shadow); }
+.guest-photo-dialog::backdrop { background: rgba(7, 27, 50, .6); }
+.guest-photo-dialog header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 16px; }
+.guest-photo-dialog header button { background: transparent; border: none; padding: 8px; }
+.guest-photo-dialog :is(img, video) { display: block; width: 100%; max-height: 60dvh; object-fit: contain; border-radius: 8px; background: #0b1f36; }
+.guest-photo-dialog > button { width: 100%; margin-top: 14px; min-height: 42px; }
 .aadhaar-number-field { margin-top: 14px; display: flex; flex-direction: column; gap: 7px; }
 .aadhaar-number-field > span { color: #606a78; font-size: 14px; font-weight: 600; }
 .aadhaar-number-field > span b { color: #df5252; }
@@ -2019,8 +2046,13 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
 .aadhaar-number-field > small { color: #8490a0; font-size: 14px; }
 .aadhaar-privacy { margin: 10px 0 0; color: #8792a2; font-size: 14px; }
 
-@media (max-width: 700px) {
-  .aadhaar-upload-grid { grid-template-columns: 1fr; }
+@container (max-width: 810px) {
+  .aadhaar-upload-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guest-photo { grid-column: 1 / -1; }
+}
+@container (max-width: 500px) {
+  .aadhaar-upload-grid { grid-template-columns: minmax(0, 1fr); }
+  .aadhaar-number-field input { padding-right: 13px; }
 }
 
 /* Reference-matched CampusTrust login */
