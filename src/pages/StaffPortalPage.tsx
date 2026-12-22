@@ -759,7 +759,7 @@ export function StaffPortalPage({
                           {selectedStudent.gownIssued ? 'Gown Issued' : 'Pending'}
                         </span>
                       </div>
-                      <p>Academic regalia gown (Size 40 / L) for ceremony procession</p>
+                      {/* <p>Academic regalia gown (Size 40 / L) for ceremony procession</p> */}
                     </div>
                   </div>
 

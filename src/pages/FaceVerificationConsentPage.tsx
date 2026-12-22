@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import { useSelector } from 'react-redux'
+import { VerificationProgress } from '../components/VerificationProgress'
 import { Icon } from '../components/ui/Icon'
 import { initiateFaceVerification } from '../services/verification'
 import type { RootState } from '../store'
 
 interface FaceVerificationConsentPageProps {
+  totalSteps: 4 | 5
   onAgree: (idvsUrl: string | null) => void | Promise<void>
   onBack: () => void
 }
 
-export function FaceVerificationConsentPage({ onAgree, onBack }: FaceVerificationConsentPageProps) {
+export function FaceVerificationConsentPage({ totalSteps, onAgree, onBack }: FaceVerificationConsentPageProps) {
   const [consented, setConsented] = useState(false)
   const [idvsUrl, setIdvsUrl] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -38,6 +40,7 @@ export function FaceVerificationConsentPage({ onAgree, onBack }: FaceVerificatio
   console.log('Face verification initiation URL:', idvsUrl)
   return (
     <div className="page prototype-page face-consent-page">
+      <VerificationProgress totalSteps={totalSteps} />
       <section className="panel face-consent-card" aria-labelledby="face-consent-title">
         <div className="face-consent-heading">
           <span className="face-consent-icon"><Icon name="shield" size={26} /></span>

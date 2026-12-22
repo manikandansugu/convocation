@@ -51,7 +51,10 @@ const loadCheckout = () => new Promise<void>((resolve, reject) => {
   script.async = true
   script.dataset.razorpayCheckout = 'true'
   script.onload = () => resolve()
-  script.onerror = () => reject(new Error('Razorpay Checkout could not be loaded.'))
+  script.onerror = () => {
+    script.remove()
+    reject(new Error('Razorpay Checkout could not be loaded.'))
+  }
   document.head.appendChild(script)
 })
 
@@ -61,17 +64,15 @@ export async function processRazorpayPayment(preferredMethod: PaymentMethod) {
   if (!RazorpayCheckout) throw new Error('Razorpay Checkout is unavailable.')
 
   return new Promise<RazorpayResponse>((resolve, reject) => {
-    let settled = false
+    let failureMessage = ''
     const checkout = new RazorpayCheckout({
       key: RAZORPAY_TEST_KEY_ID,
       amount: REGISTRATION_AMOUNT * 100,
       currency: 'INR',
       name: 'Campus Trust',
       description: 'Graduation Regalia',
-      handler: (response) => {
-        settled = true
-        resolve(response)
-      },
+      handler: resolve,
+      // Keep the test gateway's sample details separate from the signed-in student's receipt.
       prefill: {
         name: STUDENT.name,
         email: STUDENT.email,
@@ -81,14 +82,13 @@ export async function processRazorpayPayment(preferredMethod: PaymentMethod) {
       theme: { color: '#1769e8' },
       retry: { enabled: true, max_count: 2 },
       modal: {
-        ondismiss: () => {
-          if (!settled) reject(new Error('Payment was cancelled.'))
-        },
+        ondismiss: () => reject(new Error(failureMessage || 'Payment was cancelled.')),
       },
     })
 
     checkout.on('payment.failed', (response) => {
-      if (!settled) reject(new Error(response.error?.description || 'Payment failed. Please try again.'))
+      // Checkout allows retries in the same window. A later attempt can still succeed.
+      failureMessage = response.error?.description || 'Payment failed. Please try again.'
     })
     checkout.open()
   })

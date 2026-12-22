@@ -1,4 +1,4 @@
-import type { StudentQuery } from '../types/queries'
+import type { QueryStatus, StudentQuery } from '../types/queries'
 import { API_BASE_URL } from './api'
 
 export interface NewConvocationQuery {
@@ -11,6 +11,62 @@ export interface NewConvocationQuery {
 export interface QueryCategory {
   lookup_id: number
   lookup_value: string
+}
+
+const attachmentFileTypes = {
+  'image/jpeg': '57',
+  'application/pdf': '58',
+  'image/png': '59',
+} as const
+
+interface UploadedQueryFile {
+  originalFileName: string
+  fileNameGUID: string
+  fileType: string
+  fileSize: number
+}
+
+export function queryAttachmentType(file: File) {
+  const extension = file.name.split('.').pop()?.toLowerCase()
+  const expected = extension === 'png' ? 'image/png'
+    : extension === 'jpg' || extension === 'jpeg' ? 'image/jpeg'
+      : extension === 'pdf' ? 'application/pdf' : null
+  return expected && (!file.type || file.type === expected) ? expected : null
+}
+
+async function uploadQueryAttachment(token: string, file: File, createdBy: number) {
+  const type = queryAttachmentType(file)
+  if (!type) throw new Error('Choose a PNG, JPEG or PDF file only.')
+  if (!file.size) throw new Error('The attachment is empty. Choose another file.')
+
+  const body = new FormData()
+  body.append('files', file, file.name)
+  const response = await fetch(`${API_BASE_URL}/api/upload`, {
+    method: 'POST',
+    headers: { accept: 'application/json', Authorization: `Bearer ${token}` },
+    body,
+    signal: AbortSignal.timeout(30000),
+  })
+  if (!response.ok) throw new Error('Unable to upload the attachment. Please try again.')
+  const files: unknown = await response.json().catch(() => null)
+  const uploaded: UploadedQueryFile | undefined = Array.isArray(files) ? files[0] : undefined
+  if (typeof uploaded?.fileNameGUID !== 'string' || !uploaded.fileNameGUID.trim()) {
+    throw new Error('The upload did not return a file reference. Please try again.')
+  }
+  if (uploaded.fileType && uploaded.fileType !== 'application/octet-stream' && uploaded.fileType !== type) {
+    throw new Error('The uploaded file type does not match the selected attachment.')
+  }
+
+  const guid = uploaded.fileNameGUID.trim()
+  return {
+    original_attachment_name: uploaded.originalFileName || file.name,
+    attachment_file_type: attachmentFileTypes[type],
+    attachment_size: Number.isSafeInteger(uploaded.fileSize) && uploaded.fileSize > 0 ? uploaded.fileSize : file.size,
+    attachment_name_guid: guid,
+    attachment_path: guid,
+    created_by: createdBy,
+    updated_by: 0,
+  }
 }
 
 export async function getQueryCategories(token: string, signal?: AbortSignal): Promise<QueryCategory[]> {
@@ -45,28 +101,35 @@ export async function saveConvocationQuery(
   if (!Number.isSafeInteger(query.categoryId) || query.categoryId <= 0) {
     throw new Error('Select a query category.')
   }
-  if (query.attachment) {
-    throw new Error('File upload is not connected yet. Remove the attachment to submit, or try again after upload is available.')
+  const attachments = query.attachment
+    ? [{ upload_type_id: 1, ...await uploadQueryAttachment(token, query.attachment, createdBy) }]
+    : []
+  const payload = {
+    query_id: 0,
+    convocation_id: 1,
+    student_id: id,
+    category_id: query.categoryId,
+    subject: query.subject.trim(),
+    description: query.description.trim(),
+    status_id: 33,
+    is_admin_created: false,
+    created_by: createdBy,
+    updated_by: 0,
+    attachments,
   }
+  const body = JSON.stringify(payload, null, import.meta.env.DEV ? 2 : 0)
+  if (import.meta.env.DEV) {
+    console.log('Submit query payload', payload)
+    console.log(body)
+  }
+
   const response = await fetch(`${API_BASE_URL}/api/saveconvocationquery`, {
     method: 'POST',
     headers: {
       accept: 'text/plain', Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({
-      query_id: 0,
-      convocation_id: 0,
-      student_id: id,
-      category_id: query.categoryId,
-      subject: query.subject.trim(),
-      description: query.description.trim(),
-      status_id: 35,
-      is_admin_created: true,
-      created_by: createdBy,
-      updated_by: 0,
-      attachments: [],
-    }),
+    body,
     signal: AbortSignal.timeout(30000),
   })
   if (!response.ok) throw new Error('Unable to submit your query. Please try again.')
@@ -77,8 +140,57 @@ export async function saveConvocationQuery(
   return result
 }
 
-interface ConvocationQueryRecord {
+export async function saveConvocationComment(
+  token: string,
+  queryId: number,
+  userId: number,
+  text: string,
+  attachment?: File,
+): Promise<number> {
+  if (!token || !Number.isSafeInteger(userId) || userId <= 0) {
+    throw new Error('Please sign in again to send your reply.')
+  }
+  if (!Number.isSafeInteger(queryId) || queryId <= 0) throw new Error('Invalid query ID.')
+  if (!text.trim() && !attachment) throw new Error('Enter a reply or attach a file.')
+
+  const attachments = attachment
+    ? [{ query_id: queryId, ...await uploadQueryAttachment(token, attachment, userId) }]
+    : []
+  const payload = {
+    comment_id: 0,
+    parent_comment_id: 1,
+    query_id: queryId,
+    commented_by: userId,
+    comments_text: text.trim(),
+    created_by: userId,
+    updated_by: 0,
+    attachments,
+  }
+  const response = await fetch(`${API_BASE_URL}/api/saveconvocationcomments`, {
+    method: 'POST',
+    headers: { accept: 'text/plain', Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(30000),
+  })
+  const result = response.ok ? Number(await response.text()) : 0
+  if (!Number.isSafeInteger(result) || result <= 0) throw new Error('Unable to save your reply. Please try again.')
+  return result
+}
+
+interface QueryAttachment {
+  original_attachment_name?: string | null
+  original_document_name?: string | null
+}
+
+export interface ConvocationQueryRecord {
   query_id: number
+  student_id: number
+  student_name?: string | null
+  convocation_id?: number
+  category_id: number
+  status_id?: number
+  is_admin_created?: boolean
+  created_by?: number
   ticket_id: string | null
   query_category: string | null
   subject: string | null
@@ -86,7 +198,48 @@ interface ConvocationQueryRecord {
   query_status: string | null
   reply_count: number | null
   created_at?: string | null
-  query_attachments?: { original_attachment_name?: string }[] | null
+  query_attachments?: QueryAttachment[] | null
+  attachments?: QueryAttachment[] | null
+}
+
+// Convocation lookup group 10 uses Pending for tickets awaiting a response.
+const PENDING_STATUS_ID = 35
+
+function queryStatus(record: ConvocationQueryRecord): QueryStatus {
+  const status = record.query_status?.trim().toLowerCase()
+  if (status === 'resolved' || status === 'closed') return 'Resolved'
+  if (status === 'responded' || status === 'replied') return 'Responded'
+  if (status === 'pending' || status === 'reopened') return 'Pending'
+  if (status === 'open') return 'Open'
+  if (record.status_id === 33) return 'Responded'
+  if (record.status_id === 34) return 'Resolved'
+  if (record.status_id === PENDING_STATUS_ID) return 'Pending'
+  return 'Open'
+}
+
+function mapQuery(record: ConvocationQueryRecord): StudentQuery {
+  const id = String(record.query_id)
+  const createdAt = record.created_at ? new Date(record.created_at).toLocaleString('en-IN') : '-'
+  const attachment = record.query_attachments?.[0] ?? record.attachments?.[0]
+  return {
+    id,
+    ticketId: record.ticket_id || id,
+    category: record.query_category || '-',
+    subject: record.subject || '-',
+    description: record.description?.trim(),
+    email: '',
+    attachmentName: attachment?.original_attachment_name ?? attachment?.original_document_name ?? undefined,
+    status: queryStatus(record),
+    createdAt,
+    replyCount: record.reply_count ?? 0,
+    messages: [],
+  }
+}
+
+async function readQueryResponse(response: Response): Promise<unknown> {
+  // Some endpoints return the JSON as a serialized string.
+  const data: unknown = await response.json()
+  return typeof data === 'string' ? JSON.parse(data) : data
 }
 
 export async function getConvocationQueries(
@@ -103,30 +256,55 @@ export async function getConvocationQueries(
     signal,
   })
   if (!response.ok) throw new Error('Unable to load support history. Please try again.')
-  let data: unknown = await response.json()
-  // The endpoint may return its JSON list as a serialized string.
-  if (typeof data === 'string') data = JSON.parse(data)
+  const data = await readQueryResponse(response)
   if (!Array.isArray(data)) throw new Error('Unable to read support history. Please try again.')
-  return (data as ConvocationQueryRecord[]).map((record) => {
-    const id = String(record.query_id)
-    const createdAt = record.created_at
-      ? new Date(record.created_at).toLocaleString('en-IN') : '-'
-    const status = record.query_status?.trim().toLowerCase()
-    return {
-      id,
-      ticketId: record.ticket_id || id,
-      category: record.query_category || '-',
-      subject: record.subject || '-',
-      email: '',
-      attachmentName: record.query_attachments?.[0]?.original_attachment_name,
-      status: status === 'resolved' || status === 'closed' ? 'Resolved'
-        : status === 'responded' || status === 'replied' ? 'Responded' : 'Open',
-      createdAt,
-      replyCount: record.reply_count ?? 0,
-      messages: record.description ? [{
-        id: `${id}-description`, sender: 'Student', body: record.description,
-        sentAt: createdAt, channel: 'Portal',
-      }] : [],
-    }
+  return data.map(mapQuery)
+}
+
+export async function getConvocationQueryById(
+  token: string, studentId: number, queryId: string, signal: AbortSignal,
+) {
+  if (!/^[1-9]\d*$/.test(queryId)) throw new Error('Invalid query ID.')
+  const response = await fetch(`${API_BASE_URL}/api/convocationquerybyid/${queryId}`, {
+    headers: { accept: 'application/json', Authorization: `Bearer ${token}` },
+    signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
   })
+  if (!response.ok) throw new Error('Unable to load the query.')
+  const data = await readQueryResponse(response)
+  const record = (Array.isArray(data) ? data[0] : data) as ConvocationQueryRecord | null
+  if (!record || String(record.query_id) !== queryId || Number(record.student_id) !== Number(studentId)) {
+    throw new Error('Query not found for this student.')
+  }
+  if (import.meta.env.DEV) {
+    console.log(`GET /api/convocationquerybyid/${queryId} response`, data)
+  }
+  return { record, query: mapQuery(record) }
+}
+
+export async function reopenConvocationQuery(
+  token: string, userId: number, record: ConvocationQueryRecord,
+): Promise<StudentQuery> {
+  const status = queryStatus(record)
+  if (status !== 'Responded' && status !== 'Resolved') throw new Error('This query is already open.')
+  const response = await fetch(`${API_BASE_URL}/api/updateconvocationquery/${record.query_id}`, {
+    method: 'PUT',
+    headers: { accept: 'application/json', Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      query_id: record.query_id,
+      convocation_id: record.convocation_id,
+      student_id: record.student_id,
+      category_id: record.category_id,
+      subject: record.subject,
+      description: record.description,
+      status_id: PENDING_STATUS_ID,
+      is_admin_created: record.is_admin_created ?? false,
+      created_by: record.created_by ?? userId,
+      updated_by: userId,
+      attachments: record.query_attachments ?? record.attachments ?? [],
+    }),
+    signal: AbortSignal.timeout(30000),
+  })
+  const result = response.ok ? Number(await response.text()) : 0
+  if (!Number.isSafeInteger(result) || result <= 0) throw new Error('Unable to reopen this query.')
+  return { ...mapQuery(record), status: 'Pending' }
 }

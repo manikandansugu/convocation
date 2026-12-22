@@ -26,7 +26,7 @@ export interface NavigationItem {
 
 export const pageRoutes: Record<PageId, string> = {
   Instructions: '/instructions',
-  Venue: '/convocation/venue',
+  Venue: import.meta.env.BASE_URL.endsWith('/convocation/') ? '/venue' : '/convocation/venue',
   Notifications: '/notifications',
   'Queries & Support': '/queries',
   Seating: '/seating',
@@ -84,8 +84,9 @@ export function getBackendNavigation(access: LoginUserAccess[] | undefined, base
     const label = screen.screenName?.trim()
     if (!rawPath || !label || rawPath.startsWith('//') || /[:?#\\]/.test(rawPath)) continue
     let path = `/${rawPath.replace(/^\/+|\/+$/g, '')}`
-    // BrowserRouter already supplies the deployment base, when one is used.
+    // Menu paths can include either the full Pages path or just the app directory.
     if (base !== '/' && path.startsWith(`${base}/`)) path = path.slice(base.length)
+    else if (base.endsWith('/convocation') && path.startsWith('/convocation/')) path = path.slice('/convocation'.length)
     const page = studentScreens[screen.screenCode ?? '']
       ?? navigationItems.find((item) => item.label.toLowerCase() === label.toLowerCase())?.label
       ?? (Object.keys(pageRoutes) as PageId[]).find((key) => path === pageRoutes[key] || path.endsWith(`/convocation${pageRoutes[key]}`))

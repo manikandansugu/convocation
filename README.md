@@ -57,8 +57,9 @@ npm run preview
 
 ## Application routes
 
-The public application URL is `https://convocation.demosrmt.com/`.
-Navigation uses React Router's `BrowserRouter` with the Vite base path `/`.
+After running `npm run dev`, open `http://localhost:5173/convocation/login`.
+The GitHub Pages login URL is `https://manikandansugu.github.io/convocation/login`.
+Both use the Vite base path `/convocation/`. The routes below are relative to that base.
 Student pages have clean URLs such as `/student-information`, `/payment`, and
 `/face-verification-result`. Staff sections use `/staff/instructions`,
 `/staff/roster`, `/staff/counter`, and `/staff/seating`.
@@ -98,14 +99,12 @@ only `onetoonematching === true` shows success and Continue to Payment;
 A missing or non-boolean match flag is treated as an unrecognized result and
 does not enable Continue to Payment.
 
-Register `https://convocation.demosrmt.com/face-verification-result` as an allowed
-redirect URI in the IDVS client configuration.
+The IDVS provider and the verification API must use the same registered callback
+as `IDVS_CALLBACK_URL` in `src/services/verification.ts`.
 
-Production hosting must serve `/index.html` for application URLs
-that do not match a real file. For Nginx, use
-`try_files $uri $uri/ /index.html;` inside the `/`
-location. GitHub Pages needs an SPA fallback before clean deep links can be
-refreshed there. Vite's development and preview servers provide this fallback.
+Run `npm run build:pages` to package the site in `dist/pages`.
+GitHub Pages serves that directory at `/convocation/`. The included `404.html`
+handles direct links and refreshes.
 
 ## One-command deployment
 

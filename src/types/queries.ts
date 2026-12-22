@@ -1,4 +1,4 @@
-export type QueryStatus = 'Open' | 'Responded' | 'Resolved'
+export type QueryStatus = 'Open' | 'Pending' | 'Responded' | 'Resolved'
 
 export interface QueryMessage {
   id: string
@@ -15,6 +15,7 @@ export interface StudentQuery {
   replyCount?: number
   category: string
   subject: string
+  description?: string
   email: string
   attachmentName?: string
   status: QueryStatus

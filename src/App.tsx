@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Header, type HeaderProps } from './components/layout/Header'
 import { Sidebar } from './components/layout/Sidebar'
-import { CONVOCATION_DATE } from './config/ceremony'
 import { getBackendNavigation, pageRoutes, type PageId } from './config/navigation'
 import { ConvocationPassPage } from './pages/ConvocationPassPage'
 import { GuestAdditionPage } from './pages/GuestAdditionPage'
@@ -24,6 +23,7 @@ import { getLoginGuestCount, LOGIN_RESPONSE_KEY } from './services/auth'
 // import { IDVS_CALLBACK_URL } from './services/verification'
 import { useDispatch, useSelector } from 'react-redux'
 import { persistor, type AppDispatch, type RootState } from './store'
+import { usePaymentReceipt } from './store/usePaymentReceipt'
 import { loggedOut, photoCaptured, selectStudent, staffLoggedIn, studentLoggedIn, verificationReset } from './store/auth'
 import { StaffPortalPage } from './pages/StaffPortalPage'
 import type { Guest } from './types/registration'
@@ -31,7 +31,7 @@ import type { ConvocationNotification } from './types/notifications'
 import { getNotifications, markNotificationsRead } from './services/notifications'
 import { getCeremonyDetails } from './services/ceremony'
 import type { StudentQuery } from './types/queries'
-import { getConvocationQueries, saveConvocationQuery } from './services/queries'
+import { getConvocationQueries, saveConvocationComment, saveConvocationQuery } from './services/queries'
 import { saveConvocationGuest } from './services/guests'
 import type { CertificateStatus, CertificateStatusMap } from './types/certificate'
 import './App.css'
@@ -42,6 +42,16 @@ const DEFAULT_GUESTS: Guest[] = [
 ]
 
 const SESSION_KEY = 'convocation-portal-session'
+
+// Query history and details return a reply count without the saved comment text.
+function keepSavedReplies(query: StudentQuery, previous?: StudentQuery): StudentQuery {
+  if (!previous?.messages.length || query.messages.length) return query
+  return {
+    ...query,
+    messages: previous.messages,
+    replyCount: Math.max(query.replyCount ?? 0, previous.replyCount ?? previous.messages.length),
+  }
+}
 
 const readCertificateStatuses = (): CertificateStatusMap => {
   try {
@@ -73,6 +83,8 @@ function App() {
   const isAuthenticated = auth.role !== null
   const userRole = auth.role || 'student'
   const studentInfo = useSelector(selectStudent)
+  const { receipt, recordPayment } = usePaymentReceipt(auth.loginResponse?.studentInfo.profileDetails.studentId)
+  const requiresPayment = (page: PageId) => !receipt && (page === 'Guest Addition' || page === 'Convocation Pass')
   const currentFaculty = auth.faculty
   const currentStaff = auth.staff
   const [staffInitialTab, setStaffInitialTab] = useState<StaffTab>('instructions')
@@ -94,9 +106,10 @@ function App() {
   const guestEnabled = loginGuestCount !== null
     ? loginGuestCount > 0
     : window.localStorage.getItem('convocation-guest-enabled') !== 'false'
+  const registrationStepCount = guestEnabled ? 5 : 4
   const maxGuestsAllowed = loginGuestCount && loginGuestCount > 0 ? loginGuestCount : 1
-  const queryStudentId = auth.loginResponse?.studentInfo.userDetails.userRefId
-    ?? auth.loginResponse?.studentInfo.profileDetails.studentId
+  const queryStudentId = auth.loginResponse?.studentInfo.profileDetails.studentId
+  const notificationStudentId = auth.loginResponse?.studentInfo.userDetails.userRefId ?? queryStudentId
   const queryToken = auth.loginResponse?.token
   const queryOwner = `${queryStudentId ?? ''}:${queryToken ?? ''}`
   const [notificationHistory, setNotificationHistory] = useState<{
@@ -104,7 +117,7 @@ function App() {
   }>({ owner: '', items: [], loaded: false, error: '' })
   const [notificationRetry, setNotificationRetry] = useState(0)
   const notifications = notificationHistory.owner === queryOwner ? notificationHistory.items : []
-  const notificationsLoading = Boolean(queryToken && queryStudentId != null)
+  const notificationsLoading = Boolean(queryToken && notificationStudentId != null)
     && (notificationHistory.owner !== queryOwner || !notificationHistory.loaded)
   const notificationError = notificationHistory.owner === queryOwner ? notificationHistory.error : ''
   const updateNotificationReadStatus = async (ids: string[]) => {
@@ -117,9 +130,9 @@ function App() {
     })
   }
   useEffect(() => {
-    if (!queryToken || queryStudentId == null || auth.role !== 'student') return
+    if (!queryToken || notificationStudentId == null || auth.role !== 'student') return
     const controller = new AbortController()
-    getNotifications(queryToken, queryStudentId, controller.signal).then((items) => {
+    getNotifications(queryToken, notificationStudentId, controller.signal).then((items) => {
       if (!controller.signal.aborted) setNotificationHistory({ owner: queryOwner, items, loaded: true, error: '' })
     }).catch((error: unknown) => {
       if (!controller.signal.aborted) setNotificationHistory({
@@ -128,7 +141,7 @@ function App() {
       })
     })
     return () => controller.abort()
-  }, [queryToken, queryStudentId, queryOwner, auth.role, notificationRetry])
+  }, [queryToken, notificationStudentId, queryOwner, auth.role, notificationRetry])
   const [queryHistory, setQueryHistory] = useState<{
     owner: string; items: StudentQuery[]; error: string; loaded: boolean
   }>({ owner: '', items: [], error: '', loaded: false })
@@ -138,16 +151,22 @@ function App() {
   const queriesLoading = Boolean(queryToken && queryStudentId != null)
     && (queryHistory.owner !== queryOwner || !queryHistory.loaded)
   const setQueries = (update: (items: StudentQuery[]) => StudentQuery[]) => {
-    setQueryHistory((current) => ({
-      ...current, owner: queryOwner,
-      items: update(current.owner === queryOwner ? current.items : []),
-    }))
+    setQueryHistory((current) => current.owner === queryOwner
+      ? { ...current, items: update(current.items) }
+      : current)
   }
   useEffect(() => {
     if (activePage !== 'Queries & Support' || !queryToken || queryStudentId == null) return
     const controller = new AbortController()
     getConvocationQueries(queryToken, queryStudentId, controller.signal).then((items) => {
-      if (!controller.signal.aborted) setQueryHistory({ owner: queryOwner, items, error: '', loaded: true })
+      if (controller.signal.aborted) return
+      setQueryHistory((current) => {
+        const previous = new Map(current.owner === queryOwner ? current.items.map((item) => [item.id, item]) : [])
+        return {
+          owner: queryOwner, items: items.map((item) => keepSavedReplies(item, previous.get(item.id))),
+          error: '', loaded: true,
+        }
+      })
     }).catch((error: unknown) => {
       if (!controller.signal.aborted) setQueryHistory({
         owner: queryOwner, items: [], loaded: true,
@@ -187,6 +206,7 @@ function App() {
   const renderPage = () => {
     if (activePage === 'Face Verification Consent') {
       return <FaceVerificationConsentPage
+        totalSteps={registrationStepCount}
         onBack={() => navigateTo('Student Information')}
         onAgree={async (idvsUrl: string | null) => {
           dispatch(verificationReset())
@@ -213,7 +233,7 @@ function App() {
         <NotificationsPage
           notifications={notifications}
           loading={notificationsLoading}
-          error={notificationError || (!queryToken || queryStudentId == null ? 'Please sign in again to load notifications.' : '')}
+          error={notificationError || (!queryToken || notificationStudentId == null ? 'Please sign in again to load notifications.' : '')}
           onRetry={() => {
             setNotificationHistory({ owner: queryOwner, items: [], loaded: false, error: '' })
             setNotificationRetry((value) => value + 1)
@@ -230,37 +250,44 @@ function App() {
     if (activePage === 'Queries & Support') {
       return (
         <QueriesPage
+          key={queryStudentId}
           queries={queries}
           token={queryToken}
+          studentId={queryStudentId}
+          student={studentInfo}
+          userId={auth.loginResponse?.studentInfo.userDetails.userId}
+          onQueryChange={(updated) => setQueries((items) => items.map((item) =>
+            item.id === updated.id ? keepSavedReplies(updated, item) : item
+          ))}
           loading={queriesLoading}
           error={queryError || (!queryToken || queryStudentId == null ? 'Please sign in again to load support history.' : '')}
           onRetry={() => {
-            setQueryHistory({ owner: queryOwner, items: [], error: '', loaded: false })
+            setQueryHistory((current) => ({ ...current, error: '', loaded: false }))
             setQueryRetry((value) => value + 1)
           }}
           onSubmitQuery={async (query) => {
             if (!queryToken || queryStudentId == null || !auth.loginResponse) throw new Error('Please sign in again to submit your query.')
             await saveConvocationQuery(queryToken, queryStudentId, query, auth.loginResponse.studentInfo.userDetails.userId)
-            setQueryHistory({ owner: queryOwner, items: [], error: '', loaded: false })
+            setQueryHistory((current) => ({ ...current, error: '', loaded: false }))
             setQueryRetry((value) => value + 1)
           }}
-          onReplyQuery={(queryId, body, attachmentName) => setQueries((items) => items.map((query) => (
-            query.id === queryId
-              ? {
-                  ...query,
-                  status: 'Open',
-                  replyCount: (query.replyCount ?? query.messages.length) + 1,
-                  messages: [...query.messages, {
-                    id: `query-message-${Date.now()}`,
-                    sender: 'Student',
-                    body,
-                    attachmentName,
-                    sentAt: 'Just now',
-                    channel: 'Portal',
-                  }],
-                }
-              : query
-          )))}
+          onReplyQuery={async (queryId, body, attachment) => {
+            const userId = auth.loginResponse?.studentInfo.userDetails.userId
+            if (!queryToken || !userId) throw new Error('Please sign in again to send your reply.')
+            const result = await saveConvocationComment(queryToken, Number(queryId), userId, body, attachment)
+            setQueries((items) => items.map((query) => query.id !== queryId ? query : {
+              ...query,
+              replyCount: (query.replyCount ?? query.messages.length) + 1,
+              messages: [...query.messages, {
+                id: `${queryId}-${result}-${query.messages.length}`,
+                sender: 'Student',
+                body,
+                attachmentName: attachment?.name,
+                sentAt: new Date().toLocaleString('en-IN'),
+                channel: 'Portal',
+              }],
+            }))
+          }}
           showQueryForm={queryFormOpen}
           guestEnabled={guestEnabled}
           onCloseQueryForm={() => setQueryFormOpen(false)}
@@ -283,19 +310,6 @@ function App() {
           photoUrl={capturedPhotoUrl}
           guestEnabled={guestEnabled}
           certificateStatus={certificateStatus}
-          onConfirmCertificateReceipt={(currentStatus) => {
-            if (!currentStatus.issued || currentStatus.received) return
-            const receivedAt = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
-            updateCertificateStatus(studentInfo.registerNumber, {
-              ...currentStatus,
-              received: true,
-              receivedAt,
-              receivedBy: studentInfo.name,
-              staffAcknowledged: false,
-              staffAcknowledgedAt: undefined,
-              staffAcknowledgedBy: undefined,
-            })
-          }}
         />
       )
     }
@@ -305,6 +319,7 @@ function App() {
     if (activePage === 'ID Verification') {
       return (
         <IdentityVerificationPage
+          totalSteps={registrationStepCount}
           photoUrl={studentInfo.photoUrl}
           onPhotoCaptured={(url) => setCapturedPhotoUrl(url)}
           onBack={() => navigateTo('Student Information')}
@@ -333,13 +348,25 @@ function App() {
       )
     }
     if (activePage === 'Payment') {
-      return <PaymentPage onBack={() => navigateTo('ID Verification')} onSuccess={() => navigateTo(guestEnabled ? 'Guest Addition' : 'Convocation Pass')} />
+      const nextPage = guestEnabled ? 'Guest Addition' : 'Convocation Pass'
+      const continueAfterPayment = () => navigateTo(nextPage)
+      return <PaymentPage
+        student={studentInfo}
+        receipt={receipt}
+        nextPage={nextPage}
+        onContinue={continueAfterPayment}
+        onBack={() => navigateTo('ID Verification')}
+        onSuccess={(paymentId) => {
+          recordPayment(paymentId)
+          continueAfterPayment()
+        }}
+      />
     }
     if (activePage === 'Guest Addition') {
       const studentId = auth.loginResponse?.studentInfo.profileDetails.studentId
-      return <GuestAdditionPage key={`${studentId}-${maxGuestsAllowed}`} studentRegisterNumber={studentInfo.registerNumber} initialGuests={guests} maxGuests={maxGuestsAllowed} onBack={() => navigateTo('Payment')} onSaveGuest={async (guest, index, files) => {
-        if (!queryToken || !studentId || !auth.loginResponse) throw new Error('Please sign in again to save guest details.')
-        const id = await saveConvocationGuest(queryToken, studentId, auth.loginResponse.studentInfo.userDetails.userId, guest, files)
+      return <GuestAdditionPage key={`${studentId}-${maxGuestsAllowed}`} paidAmount={receipt?.amount} studentRegisterNumber={studentInfo.registerNumber} initialGuests={guests} maxGuests={maxGuestsAllowed} onBack={() => navigateTo('Payment')} onSaveGuest={async (guest, index, files) => {
+        if (!queryToken || !studentId) throw new Error('Please sign in again to save guest details.')
+        const id = await saveConvocationGuest(queryToken, studentId, guest, files, index + 1)
         setGuests((current) => {
           const saved = [...current]
           saved[index] = { ...guest, convocGuestId: id }
@@ -385,12 +412,12 @@ function App() {
           subtitle: 'Read the essential procedures and important information carefully before attending the Graduation Day ceremony.',
           eyebrow: ceremony.name,
           icon: 'file',
-          status: { label: `${CONVOCATION_DATE} · 10:00 AM`, icon: 'calendar', tone: 'info' },
+          hideStatus: true,
         }
       case 'Venue':
         return {
           title: 'Venue',
-          subtitle: 'Find the lunch venue and car parking on Google Maps.',
+          subtitle: 'Find registration, breakfast, the guest area, the auditorium and parking on Google Maps.',
           eyebrow: 'CONVOCATION 2026',
           icon: 'location',
           hideStatus: true,
@@ -437,7 +464,7 @@ function App() {
           subtitle: 'Review the prefilled details provided by your college.',
           eyebrow: 'CAMPUS TRUST · CONVOCATION 2026',
           icon: 'user',
-          status: { label: `Step 1 of ${guestEnabled ? 5 : 4}`, tone: 'neutral' },
+          status: { label: `Step 1 of ${registrationStepCount}`, tone: 'neutral' },
         }
       case 'Face Verification Consent':
         return {
@@ -445,6 +472,7 @@ function App() {
           subtitle: 'Review how your face will be verified and provide your consent to continue.',
           eyebrow: 'CONVOCATION REGISTRATION',
           icon: 'shield',
+          status: { label: `Step 2 of ${registrationStepCount}`, tone: 'neutral' },
         }
       case 'Graduation Kit Status':
         return {
@@ -468,7 +496,7 @@ function App() {
           subtitle: 'Capture a clear live photo for secure campus and auditorium face recognition entry.',
           eyebrow: 'FACIAL RECOGNITION SERVICE',
           icon: 'camera',
-          status: { label: `Step 2 of ${guestEnabled ? 5 : 4}`, tone: 'neutral' },
+          status: { label: `Step 2 of ${registrationStepCount}`, tone: 'neutral' },
         }
       case 'Face Verification Result':
         return {
@@ -484,17 +512,24 @@ function App() {
           },
         }
       case 'Payment':
+        if (receipt) return {
+          title: 'Payment Receipt',
+          subtitle: 'Your graduation regalia payment details.',
+          eyebrow: 'CONVOCATION 2026',
+          icon: 'file',
+          hideStatus: true,
+        }
         return {
           title: 'Payment Gateway',
           subtitle: 'Complete your payment to confirm your convocation registration.',
           eyebrow: 'SECURE CHECKOUT',
           icon: 'wallet',
-          status: { label: `Step 3 of ${guestEnabled ? 5 : 4}`, tone: 'neutral' },
+          status: { label: `Step 3 of ${registrationStepCount}`, tone: 'neutral' },
         }
       case 'Guest Addition':
         return {
           title: 'Guest Addition',
-          subtitle: 'Add up to three people attending the convocation with you.',
+          subtitle: '',
           eyebrow: 'ACCOMPANYING GUESTS',
           icon: 'user',
           status: { label: 'Step 4 of 5', tone: 'neutral' },
@@ -557,12 +592,14 @@ function App() {
   }
 
   if (location.pathname.startsWith('/staff/')) return <Navigate to={homePath} replace />
+  if (requiresPayment(activePage)) return <Navigate to={routeFor('Payment')} replace />
   if (!guestEnabled && activePage === 'Guest Addition') return <Navigate to={routeFor('Convocation Pass')} replace />
 
   return (
     <div className="app-shell">
       <Sidebar
         items={backendNavigation}
+        requiresPayment={requiresPayment}
         activePage={activePage}
         isOpen={sidebarOpen}
         isCollapsed={sidebarCollapsed}

@@ -16,6 +16,8 @@ export function saveGuestConsent(token: string, studentId: string): void {
 }
 
 export interface ConvocationGuestDetail {
+  photo_file_name_gui?: string | null
+  guest_photo_path?: string | null
   photo_base64?: string | null
   convoc_guest_id?: number
   guest_convoc_reg_no?: string | null
@@ -62,7 +64,39 @@ export function passPhotoUrl(photo: string | null | undefined): string | undefin
   return `data:${type};base64,${base64}`
 }
 
-export function guestPassPhotoUrl(
+export async function getGuestPhotoPreview(token: string, fileName: string, signal: AbortSignal): Promise<string | undefined> {
+  const url = new URL('/api/photopreview', API_BASE_URL)
+  url.searchParams.set('fileName', fileName)
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+  })
+  if (!response.ok) return undefined
+  const blob = await response.blob()
+  if (!blob.size || (blob.type && !blob.type.startsWith('image/') && blob.type !== 'application/octet-stream')) return undefined
+
+  // Embed the authenticated image so PNG and ZIP exports need no second request.
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(blob)
+  })
+}
+
+export function guestPassPhotoUrl(photoPath?: string | null): string | undefined {
+  const path = photoPath?.trim().replace(/\\/g, '/').replace(/^~\//, '/')
+  if (!path) return undefined
+  try {
+    const url = new URL(path, API_BASE_URL)
+    if (['https:', 'http:'].includes(url.protocol) && !/\.pdf$/i.test(url.pathname)) return url.href
+  } catch {
+    // Ignore malformed paths so the guest's other photo can still be used.
+  }
+  return undefined
+}
+
+export function guestPassPhotoFallback(
   guestPhoto: string | null | undefined,
   studentPhotos: (string | null | undefined)[],
 ): string | undefined {
@@ -110,12 +144,15 @@ export interface ConvocationKitStatusRecord {
   student_id?: number
   student_name?: string
   stud_convoc_reg_no?: string
+  stud_program?: string | null
   stud_seat_no?: string | null
   seat_id?: string | number | null
-  block?: string | null
+  block_name?: string | null
   row?: string | null
+  stud_row_name?: string | null
   seat?: string | number | null
-  gate?: string | null
+  seat_no?: string | number | null
+  gate_name?: string | null
   is_face_verified?: boolean | null
   face_verified?: boolean | null
   faceVerifiedAtCheckin?: boolean | null
@@ -123,9 +160,17 @@ export interface ConvocationKitStatusRecord {
   attendanceRecorded?: boolean | null
   checkin_time?: string | null
   checkinTime?: string | null
+  is_campus_enrollment?: boolean | string | null
+  campus_enrollment_at?: string | null
+  is_registered?: boolean | string | null
+  registered_at?: string | null
   is_gown_issued?: boolean | null
   gown_issued?: boolean | null
   gownIssued?: boolean | null
+  is_gown_received?: boolean | string | null
+  gown_received_at?: string | null
+  is_refreshment_received?: boolean | string | null
+  refreshment_received_at?: string | null
   is_breakfast_token_issued?: boolean | null
   breakfast_token_issued?: boolean | null
   breakfastTokenIssued?: boolean | null
@@ -139,7 +184,9 @@ export interface ConvocationKitStatusRecord {
   lunchTokenIssued?: boolean | null
   is_degree_distributed?: boolean | null
   is_certificate_issued?: boolean | null
+  certificate_issued_at?: string | null
   is_stud_recieved?: boolean | null
+  stud_received_at?: string | null
   degree_distributed?: boolean | null
   degreeDistributed?: boolean | null
   degree_distributed_at?: string | null

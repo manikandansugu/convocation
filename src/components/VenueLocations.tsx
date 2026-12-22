@@ -2,16 +2,29 @@ import { Icon } from './ui/Icon'
 
 const venues = [
   {
-    type: 'Lunch Venue',
-    name: 'Sannasi Hostel',
-    mapsUrl: 'https://maps.app.goo.gl/GAxoaVyLgXdR3VEc8',
-    linkText: 'View Location on Google Maps',
+    type: 'Registration',
+    name: 'Near Vendhar Square',
+    mapsUrl: 'https://maps.app.goo.gl/Umvdh1CktX2Q7nfy7',
   },
   {
-    type: 'Car Parking',
-    name: 'Playground (In front of Dr. T. P. Ganesan Auditorium)',
-    mapsUrl: 'https://goo.gl/maps/A2oZrTT8pBSL1cLfA',
-    linkText: 'View Parking Location on Google Maps',
+    type: 'Breakfast',
+    name: 'Near Tech Park 1 Canteen',
+    mapsUrl: 'https://maps.app.goo.gl/Sk1EdxPwvFZprqFZ6',
+  },
+  {
+    type: 'Guests (Parents)',
+    name: 'Tech Park 1',
+    mapsUrl: 'https://maps.app.goo.gl/HAW8kETdadgMm81P7',
+  },
+  {
+    type: 'Auditorium',
+    name: 'T. P. Ganesan Auditorium',
+    mapsUrl: 'https://maps.app.goo.gl/hfWPCoiCzS1sgJ328',
+  },
+  {
+    type: 'Parking',
+    name: 'Designated parking area',
+    mapsUrl: 'https://maps.app.goo.gl/FoE7ajvkLiVoT1Ej9',
   },
 ]
 
@@ -22,8 +35,9 @@ export function VenueLocations() {
         <div className="instructions-venue-box" key={venue.type}>
           <span className="venue-type">{venue.type}</span>
           <h4>{venue.name}</h4>
-          <a href={venue.mapsUrl} target="_blank" rel="noopener noreferrer" className="map-link">
-            <Icon name="map" size={14} /> {venue.linkText}
+          <a href={venue.mapsUrl} target="_blank" rel="noopener noreferrer" className="map-link"
+            aria-label={`Open ${venue.type} in Google Maps`}>
+            <Icon name="map" size={14} /> Open in Google Maps
           </a>
         </div>
       ))}

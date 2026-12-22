@@ -1,16 +1,28 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/ui/Icon'
 import type { StudentQuery } from '../types/queries'
-import { getQueryCategories, type NewConvocationQuery, type QueryCategory } from '../services/queries'
+import type { Student } from '../types/registration'
+import {
+  getConvocationQueryById, getQueryCategories, queryAttachmentType, reopenConvocationQuery,
+  type ConvocationQueryRecord, type NewConvocationQuery, type QueryCategory,
+} from '../services/queries'
+
+type TicketView =
+  | { id: string; state: 'loading' | 'error' }
+  | { id: string; state: 'ready'; record: ConvocationQueryRecord; update?: 'saving' | 'success' | 'error' }
 
 interface QueriesPageProps {
   queries: StudentQuery[]
   token?: string
+  studentId?: number
+  student: Pick<Student, 'name' | 'photoUrl'>
+  userId?: number
+  onQueryChange: (query: StudentQuery) => void
   loading?: boolean
   error?: string
   onRetry?: () => void
   onSubmitQuery: (query: NewConvocationQuery) => Promise<void>
-  onReplyQuery: (queryId: string, body: string, attachmentName?: string) => void
+  onReplyQuery: (queryId: string, body: string, attachment?: File) => Promise<void>
   showQueryForm: boolean
   onCloseQueryForm: () => void
   guestEnabled?: boolean
@@ -21,15 +33,11 @@ const ticketLabel = (query: StudentQuery) => {
   const id = query.ticketId || query.id
   return /^q/i.test(id) ? id : `Q${id}`
 }
-const isSupportedAttachment = (file: File) => {
-  const extension = file.name.split('.').pop()?.toLowerCase()
-  const expectedType = extension === 'png' ? 'image/png'
-    : extension === 'jpg' || extension === 'jpeg' ? 'image/jpeg'
-      : extension === 'pdf' ? 'application/pdf' : null
-  return expectedType !== null && (!file.type || file.type === expectedType)
-}
 
-export function QueriesPage({ queries, token, loading = false, error = '', onRetry, onSubmitQuery, onReplyQuery, showQueryForm, onCloseQueryForm, guestEnabled = true }: QueriesPageProps) {
+export function QueriesPage({
+  queries, token, studentId, student, userId, onQueryChange, loading = false, error = '', onRetry,
+  onSubmitQuery, onReplyQuery, showQueryForm, onCloseQueryForm, guestEnabled = true,
+}: QueriesPageProps) {
   const [category, setCategory] = useState('')
   const [categoryState, setCategoryState] = useState<{
     token?: string; items: QueryCategory[]; loaded: boolean; error: string
@@ -56,9 +64,13 @@ export function QueriesPage({ queries, token, loading = false, error = '', onRet
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({})
-  const [selectedQueryId, setSelectedQueryId] = useState<string | null>(null)
+  const [view, setView] = useState<TicketView | null>(null)
+  const [failedPhotoUrl, setFailedPhotoUrl] = useState<string>()
+  const detailRequest = useRef<AbortController | null>(null)
+  useEffect(() => () => detailRequest.current?.abort(), [])
   const [replyAttachment, setReplyAttachment] = useState<File | null>(null)
-  const [replyAttachmentError, setReplyAttachmentError] = useState('')
+  const [replyError, setReplyError] = useState('')
+  const [sendingReply, setSendingReply] = useState(false)
   const [replyAttachmentInputKey, setReplyAttachmentInputKey] = useState(0)
   const categoriesLoading = Boolean(token) && (categoryState.token !== token || !categoryState.loaded)
   const categoryError = !token ? 'Please sign in again to load query categories.'
@@ -67,7 +79,56 @@ export function QueriesPage({ queries, token, loading = false, error = '', onRet
     ? categoryState.items.filter((item) => guestEnabled || item.lookup_value.toLowerCase() !== 'guest pass') : []
   const selectedCategory = queryCategories.find((item) => String(item.lookup_id) === category)
 
-  const selectedQuery = queries.find((query) => query.id === selectedQueryId)
+  const selectedQuery = view?.state === 'ready' ? queries.find((query) => query.id === view.id) : undefined
+  const commentCount = selectedQuery?.messages.length ?? 0
+  const commentLabel = commentCount ? `${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}` : ''
+  const queryName = view?.state === 'ready' ? view.record.student_name?.trim() : ''
+  const studentName = queryName || student.name?.trim() || 'Student'
+  const initials = studentName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+  const studentAvatar = (
+    <span className="query-student-avatar" title={studentName}>
+      {student.photoUrl && student.photoUrl !== failedPhotoUrl
+        ? <img src={student.photoUrl} alt={studentName} onError={() => setFailedPhotoUrl(student.photoUrl)} />
+        : initials}
+    </span>
+  )
+  const canReopen = selectedQuery?.status === 'Responded' || selectedQuery?.status === 'Resolved'
+  const updating = view?.state === 'ready' && view.update === 'saving'
+
+  const closeTicket = () => {
+    detailRequest.current?.abort()
+    setView(null)
+    setReplyAttachment(null)
+    setReplyError('')
+  }
+
+  const viewQuery = async (id: string) => {
+    detailRequest.current?.abort()
+    const controller = new AbortController()
+    detailRequest.current = controller
+    setView({ id, state: 'loading' })
+    try {
+      if (!token || !studentId) throw new Error('Missing student session.')
+      const { record, query } = await getConvocationQueryById(token, studentId, id, controller.signal)
+      if (controller.signal.aborted) return
+      onQueryChange(query)
+      setView({ id, state: 'ready', record })
+    } catch {
+      if (!controller.signal.aborted) setView({ id, state: 'error' })
+    }
+  }
+
+  const reopenQuery = async () => {
+    if (view?.state !== 'ready' || !canReopen || updating || !token || !userId) return
+    setView({ ...view, update: 'saving' })
+    try {
+      const query = await reopenConvocationQuery(token, userId, view.record)
+      onQueryChange(query)
+      setView((current) => current?.id === view.id ? { ...view, update: 'success' } : current)
+    } catch {
+      setView((current) => current?.id === view.id ? { ...view, update: 'error' } : current)
+    }
+  }
 
   const submitQuery = async () => {
     if (submitting || categoriesLoading || categoryError || !selectedCategory || !subject.trim() || !message.trim()) return
@@ -80,7 +141,7 @@ export function QueriesPage({ queries, token, loading = false, error = '', onRet
       setMessage('')
       setAttachment(null)
       setAttachmentInputKey((key) => key + 1)
-      setSelectedQueryId(null)
+      closeTicket()
       onCloseQueryForm()
       setSubmitted(true)
       window.setTimeout(() => setSubmitted(false), 3000)
@@ -91,19 +152,27 @@ export function QueriesPage({ queries, token, loading = false, error = '', onRet
     }
   }
 
-  const submitReply = (queryId: string) => {
-    const body = replyDrafts[queryId]?.trim() || ''
-    if (!body && !replyAttachment) return
-    onReplyQuery(queryId, body || 'Attachment shared.', replyAttachment?.name)
-    setReplyDrafts((drafts) => ({ ...drafts, [queryId]: '' }))
-    setReplyAttachment(null)
-    setReplyAttachmentInputKey((key) => key + 1)
-  }
-
   const clearReply = (queryId: string) => {
     setReplyDrafts((drafts) => ({ ...drafts, [queryId]: '' }))
     setReplyAttachment(null)
+    setReplyError('')
     setReplyAttachmentInputKey((key) => key + 1)
+  }
+
+  const submitReply = async (queryId: string) => {
+    const body = replyDrafts[queryId]?.trim() || ''
+    if (sendingReply || updating || (!body && !replyAttachment)) return
+    setSendingReply(true)
+    setReplyError('')
+    try {
+      await onReplyQuery(queryId, body || 'Attachment shared.', replyAttachment ?? undefined)
+      clearReply(queryId)
+    } catch (error) {
+      setReplyError(error instanceof Error && !(error instanceof TypeError || error instanceof DOMException)
+        ? error.message : 'Unable to send your reply. Please check your connection and try again.')
+    } finally {
+      setSendingReply(false)
+    }
   }
 
   return (
@@ -131,7 +200,7 @@ export function QueriesPage({ queries, token, loading = false, error = '', onRet
                 <Icon name="file" size={16} />
                 <input key={attachmentInputKey} type="file" disabled={submitting} accept={ATTACHMENT_ACCEPT} onChange={(event) => {
                   const file = event.target.files?.[0] ?? null
-                  if (file && !isSupportedAttachment(file)) {
+                  if (file && !queryAttachmentType(file)) {
                     setAttachment(null)
                     event.target.value = ''
                     setSubmitError('Choose a PNG, JPEG or PDF file only.')
@@ -148,8 +217,8 @@ export function QueriesPage({ queries, token, loading = false, error = '', onRet
                 setSubmitError('')
               }}>Remove</button></span>}
             </label>
-            <label className="query-form-full"><span>Subject</span><input value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="Briefly describe your issue" /></label>
-            <label className="query-form-full"><span>Query or issue</span><textarea value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Provide the details required for the administrator to assist you…" rows={6} /></label>
+            <label className="query-form-full"><span>Subject</span><input disabled={submitting} value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="Briefly describe your issue" /></label>
+            <label className="query-form-full"><span>Query or issue</span><textarea disabled={submitting} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Provide the details required for the administrator to assist you…" rows={6} /></label>
           </div>
           {submitError && <p role="alert">{submitError}</p>}
           <div className="query-form-footer">
@@ -161,87 +230,117 @@ export function QueriesPage({ queries, token, loading = false, error = '', onRet
 
       {submitted && <div className="query-submitted"><Icon name="check" size={17} /> Your query was submitted successfully.</div>}
 
-      {!showQueryForm && selectedQuery && (
+      {!showQueryForm && view && (
         <section className="query-ticket-page">
           <div className="query-ticket-page-heading">
-            <button type="button" onClick={() => setSelectedQueryId(null)}><Icon name="chevron" size={16} /> Back to Support History</button>
-            <span className={`query-ticket-status ${selectedQuery.status.toLowerCase()}`}>{selectedQuery.status}</span>
+            <button type="button" onClick={closeTicket} disabled={updating || sendingReply}><Icon name="chevron" size={16} /> Back to Support History</button>
+            {selectedQuery && (
+              <label className="query-status-control">
+                Status
+                <select
+                  className={`query-ticket-status ${selectedQuery.status.toLowerCase()}`}
+                  value={selectedQuery.status}
+                  disabled={!canReopen || updating || sendingReply || !userId}
+                  onChange={(event) => { if (event.target.value === 'reopen') void reopenQuery() }}
+                >
+                  <option value={selectedQuery.status}>{updating ? 'Reopening…' : selectedQuery.status}</option>
+                  {canReopen && <option value="reopen">Reopen</option>}
+                </select>
+              </label>
+            )}
           </div>
 
+          {view.state === 'loading' && <div className="panel query-detail-notice" role="status">Loading query…</div>}
+          {view.state === 'error' && (
+            <div className="panel query-detail-notice" role="alert">
+              Unable to load this query.
+              <button type="button" className="query-view-button" onClick={() => void viewQuery(view.id)}>Retry</button>
+            </div>
+          )}
+          {view.state === 'ready' && view.update === 'success' && (
+            <div className="query-submitted" role="status"><Icon name="check" size={17} /> Query reopened and pending review.</div>
+          )}
+          {view.state === 'ready' && view.update === 'error' && (
+            <div className="panel query-detail-notice" role="alert">Unable to reopen this query. Please try again.</div>
+          )}
+          {selectedQuery && (
           <article className="panel query-ticket-detail-panel">
             <header className="query-ticket-detail-header">
               <div>
                 <div className="query-ticket-detail-meta"><span className="query-ticket-id">{ticketLabel(selectedQuery)}</span><span className="query-ticket-category">{selectedQuery.category}</span></div>
                 <h2>{selectedQuery.subject}</h2>
+                {selectedQuery.description && <p className="query-description">{selectedQuery.description}</p>}
                 {selectedQuery.email && <p>Responses sent to {selectedQuery.email}</p>}
                 {selectedQuery.attachmentName && <span className="query-attachment-name"><Icon name="file" size={13} /> Attached: {selectedQuery.attachmentName}</span>}
               </div>
-              <span>{selectedQuery.messages.length} {selectedQuery.messages.length === 1 ? 'comment' : 'comments'}</span>
+              {commentLabel && <span>{commentLabel}</span>}
             </header>
 
             <div className="query-conversation">
-              <div className="query-comment-count">Conversation · {selectedQuery.messages.length} {selectedQuery.messages.length === 1 ? 'comment' : 'comments'}</div>
+              {commentLabel && <div className="query-comment-count">Conversation · {commentLabel}</div>}
               {selectedQuery.messages.map((item) => (
                 <div className={`query-message ${item.sender === 'Administrator' ? 'admin' : 'student'}`} key={item.id}>
-                  <span className="query-message-avatar"><Icon name={item.sender === 'Administrator' ? 'shield' : 'user'} size={15} /></span>
+                  {item.sender === 'Student' ? studentAvatar : <span className="query-message-avatar"><Icon name="shield" size={15} /></span>}
                   <div>
-                    <div><strong>{item.sender}</strong><span>{item.channel === 'Email' && <Icon name="mail" size={12} />} {item.channel} · {item.sentAt}</span></div>
+                    <div><strong>{item.sender === 'Student' ? studentName : item.sender}</strong><span>{item.channel === 'Email' && <Icon name="mail" size={12} />} {item.channel} · {item.sentAt}</span></div>
                     <p>{item.body}</p>
                     {item.attachmentName && <span className="query-message-attachment"><Icon name="file" size={13} /> {item.attachmentName}</span>}
                   </div>
                 </div>
               ))}
 
-              <div className="query-reply-composer active">
-                <span className="query-reply-avatar">AM</span>
+              <div className="query-reply-composer active" aria-busy={sendingReply}>
+                {studentAvatar}
                 <div>
-                  <textarea rows={3} value={replyDrafts[selectedQuery.id] || ''} placeholder="Add a reply…" aria-label={`Reply to ${selectedQuery.subject}`} onChange={(event) => setReplyDrafts((drafts) => ({ ...drafts, [selectedQuery.id]: event.target.value }))} />
+                  <textarea rows={3} disabled={sendingReply} value={replyDrafts[selectedQuery.id] || ''} placeholder="Add a reply…" aria-label={`Reply to ${selectedQuery.subject}`} onChange={(event) => setReplyDrafts((drafts) => ({ ...drafts, [selectedQuery.id]: event.target.value }))} />
                   <div className="query-reply-toolbar">
                     <label className="query-reply-attachment-button">
-                      <input key={replyAttachmentInputKey} type="file" accept={ATTACHMENT_ACCEPT} onChange={(event) => {
+                      <input key={replyAttachmentInputKey} type="file" disabled={sendingReply} accept={ATTACHMENT_ACCEPT} onChange={(event) => {
                         const file = event.target.files?.[0] ?? null
-                        if (file && !isSupportedAttachment(file)) {
+                        if (file && !queryAttachmentType(file)) {
                           setReplyAttachment(null)
                           event.target.value = ''
-                          setReplyAttachmentError('Choose a PNG, JPEG or PDF file only.')
+                          setReplyError('Choose a PNG, JPEG or PDF file only.')
                           return
                         }
                         setReplyAttachment(file)
-                        setReplyAttachmentError('')
+                        setReplyError('')
                       }} />
                       <Icon name="file" size={14} /> {replyAttachment ? replyAttachment.name : 'Attach photo or file'}
                     </label>
                     <div className="query-reply-actions">
-                      <button type="button" className="query-reply-cancel" onClick={() => clearReply(selectedQuery.id)}>Cancel</button>
-                      <button type="button" className="query-reply-submit" disabled={!replyDrafts[selectedQuery.id]?.trim() && !replyAttachment} onClick={() => submitReply(selectedQuery.id)}>Reply</button>
+                      <button type="button" className="query-reply-cancel" disabled={sendingReply} onClick={() => clearReply(selectedQuery.id)}>Cancel</button>
+                      <button type="button" className="query-reply-submit" disabled={sendingReply || updating || (!replyDrafts[selectedQuery.id]?.trim() && !replyAttachment)} onClick={() => void submitReply(selectedQuery.id)}>
+                        {sendingReply ? 'Sending…' : 'Reply'}
+                      </button>
                     </div>
                   </div>
-                  {replyAttachmentError && <p role="alert">{replyAttachmentError}</p>}
+                  {replyError && <p role="alert">{replyError}</p>}
                 </div>
               </div>
             </div>
           </article>
+          )}
         </section>
       )}
 
-      {!showQueryForm && !selectedQuery && (
+      {!showQueryForm && !view && (
         <section className="query-history-section standalone">
           <div className="query-history-heading"><div><p className="eyebrow">MY QUERIES</p><h2>Support History</h2></div><span>{queries.length} tickets</span></div>
           <div className="query-ticket-table-wrap panel">
             <table className="query-ticket-table">
-              <thead><tr><th>Ticket ID</th><th>Subject</th><th>Category</th><th>Status</th><th>Replies</th><th>Action</th></tr></thead>
+              <thead><tr><th>Ticket ID</th><th>Subject</th><th>Category</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
-                {loading ? <tr><td colSpan={6} role="status">Loading support history…</td></tr>
-                  : error ? <tr><td colSpan={6}><span role="alert">{error}</span> <button type="button" className="query-view-button" onClick={onRetry}>Retry</button></td></tr>
-                  : queries.length === 0 ? <tr><td colSpan={6}>No queries submitted yet.</td></tr>
+                {loading ? <tr><td colSpan={5} role="status">Loading support history…</td></tr>
+                  : error ? <tr><td colSpan={5}><span role="alert">{error}</span> <button type="button" className="query-view-button" onClick={onRetry}>Retry</button></td></tr>
+                  : queries.length === 0 ? <tr><td colSpan={5}>No queries submitted yet.</td></tr>
                   : queries.map((query) => (
                   <tr className="query-table-row" key={query.id}>
                     <td><span className="query-ticket-id">{ticketLabel(query)}</span></td>
                     <td><strong className="query-table-subject">{query.subject}</strong></td>
                     <td><span className="query-ticket-category">{query.category}</span></td>
                     <td><span className={`query-ticket-status ${query.status.toLowerCase()}`}>{query.status}</span></td>
-                    <td><span className="query-table-replies">{query.replyCount ?? query.messages.length}</span></td>
-                    <td><button type="button" className="query-view-button" onClick={() => setSelectedQueryId(query.id)}>View <Icon name="arrow" size={14} /></button></td>
+                    <td><button type="button" className="query-view-button" onClick={() => void viewQuery(query.id)}>View <Icon name="arrow" size={14} /></button></td>
                   </tr>
                 ))}
               </tbody>

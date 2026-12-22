@@ -12,13 +12,14 @@ export const guestRelationships = [
 ] as const
 const aadhaarDocumentIds = { front: 7, back: 8 } as const
 const photoTypeIds: Record<string, number> = {
-  'image/jpeg': 57,
+  'image/jpeg': 53,
   'application/pdf': 58,
   'image/png': 59,
 }
 export const guestPhotoTypes = Object.keys(photoTypeIds)
 export const aadhaarTypes = [...guestPhotoTypes, 'image/webp', 'image/avif']
-const bytesPerMb = 1024 * 1024
+const bytesPerKb = 1024
+const bytesPerMb = 1024 * bytesPerKb
 
 export function guestFileError(field: keyof GuestFiles, file?: File): string {
   if (!file) return ''
@@ -47,49 +48,28 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-function appendGuestFields(form: FormData, fields: Record<string, string | number | boolean | File | null>, prefix = '') {
-  for (const [key, value] of Object.entries(fields)) {
-    form.append(prefix + key, value instanceof File ? value : String(value ?? ''))
-  }
-}
-
 export async function saveConvocationGuest(
   token: string,
   studentId: string | number,
-  userId: number,
   guest: Guest,
-  files: GuestFiles = {},
+  files: GuestFiles,
+  guestNumber: number,
 ): Promise<number> {
   const id = Number(studentId)
   const aadhaar = guest.aadhaarNumber.replace(/\s/g, '')
   const relationship = guestRelationships.find(({ label }) => label === guest.relationship)
   const mobile = guest.mobile?.trim() || ''
-  if (!token || !Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(userId) || userId <= 0) {
+  if (!token || !Number.isSafeInteger(id) || id <= 0) {
     throw new Error('Please sign in again to save guest details.')
   }
   if (!guest.name.trim() || !relationship || !/^\d{10}$/.test(mobile) || !/^\d{12}$/.test(aadhaar)) {
     throw new Error('Enter the guest name, relationship, 10-digit mobile number and 12-digit Aadhaar number.')
   }
 
+  const photo = files.photo
+  if (!photo) throw new Error('Please select a guest photo.')
   const fileError = validateGuestFiles(files)
   if (fileError) throw new Error(fileError)
-
-  const documents = []
-  for (const side of ['front', 'back'] as const) {
-    const file = files[side]
-    if (!file) continue
-    documents.push({
-      document_type_id: aadhaarDocumentIds[side],
-      original_document_name: file.name,
-      document_file_type: file.type,
-      document_size: file.size,
-      document_name_guid: null,
-      document_path: null,
-      file,
-      created_by: userId,
-      updated_by: 0,
-    })
-  }
 
   const guestFields = {
     convoc_guest_id: 0,
@@ -103,51 +83,56 @@ export async function saveConvocationGuest(
     seat_id: null,
     qr_link: null,
     is_qr_generated: false,
-    created_by: userId,
+    created_by: id,
     updated_by: 0,
     guest_photo_path: null,
-    photo_file_name: files.photo?.name ?? null,
+    photo_file_name: `stuG${guestNumber}Photo`,
     photo_file_name_gui: null,
-    photo_file_type: files.photo ? photoTypeIds[files.photo.type] : 0,
-    photo_file_size_mb: files.photo ? Number((files.photo.size / bytesPerMb).toFixed(6)) : 0,
+    photo_file_type: photoTypeIds[photo.type],
+    // The API expects whole KB despite the field's _mb suffix.
+    photo_file_size_mb: Math.round(photo.size / bytesPerKb),
   }
-  const headers: Record<string, string> = { accept: 'text/plain', Authorization: `Bearer ${token}` }
-  let body: FormData | string
-  if (files.photo || documents.length) {
-    // Keep each file with its own metadata, even when both Aadhaar files have the same name.
-    const form = new FormData()
-    appendGuestFields(form, guestFields)
-    if (files.photo) form.append('guest_photo', files.photo)
-    documents.forEach((document, index) => appendGuestFields(form, document, `documents[${index}].`))
-    body = form
-  } else {
-    headers['Content-Type'] = 'application/json'
-    body = JSON.stringify({ ...guestFields, documents })
+  const body = new FormData()
+  for (const [key, value] of Object.entries(guestFields)) {
+    body.append(key, String(value ?? ''))
   }
+  body.append('guest_photo_file', photo, photo.name)
+
+  // The API pairs the two repeated multipart fields by position.
+  const documents: File[] = []
+  for (const side of ['front', 'back'] as const) {
+    const file = files[side]
+    if (!file) continue
+    body.append('document_type_ids', String(aadhaarDocumentIds[side]))
+    documents.push(file)
+  }
+  for (const file of documents) body.append('documents', file, file.name)
 
   if (import.meta.env.DEV) {
     console.log('Generate Passes payload', {
       ...guestFields,
       mobile_no: `******${mobile.slice(-4)}`,
       aadhaar_no: `********${aadhaar.slice(-4)}`,
-      ...(files.photo && { guest_photo: files.photo.name }),
-      documents: documents.map(({ file, ...metadata }) => ({ ...metadata, file: file.name })),
+      guest_photo_file: photo.name,
+      document_type_ids: body.getAll('document_type_ids'),
+      documents: documents.map((file) => file.name),
     })
   }
 
   const response = await fetch(`${API_BASE_URL}/api/saveconvocationguest`, {
     method: 'POST',
-    headers,
+    headers: { accept: '*/*', Authorization: `Bearer ${token}` },
     body,
     signal: AbortSignal.timeout(30000),
   })
-  if (response.status === 415 && body instanceof FormData) {
+  if (response.status === 415) {
     throw new Error('The guest pass service rejected the file upload format. Guest details were not saved.')
   }
-  if (!response.ok) throw new Error('Unable to save guest details. Please try again.')
   const result = await readResult(response)
-  if (isRecord(result) && String(result.status).trim().toUpperCase() !== 'SUCCESS') {
-    throw new Error(typeof result.message === 'string' && result.message ? result.message : 'Guest details were not saved. Please try again.')
+  const failed = isRecord(result) && (result.success === false ||
+    (result.status != null ? String(result.status).trim().toUpperCase() !== 'SUCCESS' : result.success !== true))
+  if (!response.ok || failed) {
+    throw new Error(isRecord(result) && typeof result.message === 'string' && result.message ? result.message : 'Guest details were not saved. Please try again.')
   }
   const value = isRecord(result) ? result.convoc_guest_id : result
   const guestId = typeof value === 'number' || typeof value === 'string' ? Number(value) : NaN

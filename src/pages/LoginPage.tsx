@@ -207,7 +207,9 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                       <Icon name="help" size={16} />
                     </div>
                     <div className="login-assistance-text">
-                      <strong>Login Assistance:</strong> If you experience any difficulties while logging in to the student portal or accessing your Graduation Pass, please contact the support team or raise a support ticket through your student portal for assistance.
+                      <strong>Login Assistance:</strong> If you experience any difficulties logging in to the student portal or accessing your Graduation Pass, please contact the support team at{' '}
+                      <a href="tel:+919999999999">+91 9999999999</a> or{' '}
+                      <a href="mailto:admin@srmist.edu.in">admin@srmist.edu.in</a>, or raise a support ticket through your student portal.
                     </div>
                   </div>
                 </form>

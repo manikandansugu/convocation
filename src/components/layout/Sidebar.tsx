@@ -8,6 +8,7 @@ import { Icon } from '../ui/Icon'
 
 interface SidebarProps {
   items: BackendNavigationItem[]
+  requiresPayment: (page: PageId) => boolean
   activePage: PageId
   isOpen: boolean
   isCollapsed: boolean
@@ -19,7 +20,7 @@ interface SidebarProps {
   guestEnabled: boolean
 }
 
-export function Sidebar({ items, activePage, isOpen, isCollapsed, student = STUDENT, onClose, onToggleCollapse, onNavigate, onLogout, guestEnabled }: SidebarProps) {
+export function Sidebar({ items, requiresPayment, activePage, isOpen, isCollapsed, student = STUDENT, onClose, onToggleCollapse, onNavigate, onLogout, guestEnabled }: SidebarProps) {
   const [profileOpen, setProfileOpen] = useState(false)
   const loginUserRefId = useSelector((state: RootState) => state.auth.loginResponse?.studentInfo.userDetails.userRefId)
   const userRefId = loginUserRefId ?? student.userRefId ?? '-'
@@ -61,7 +62,20 @@ export function Sidebar({ items, activePage, isOpen, isCollapsed, student = STUD
       </button>
       <nav className="main-nav" aria-label="Main navigation" tabIndex={0}>
         {/* <p className="nav-label">MAIN MENU</p> */}
-        {items.filter((item) => guestEnabled || item.page !== 'Guest Addition').map((item) => <button key={item.path} className={activePage === item.page ? 'active' : ''} onClick={() => onNavigate(item.page)} title={isCollapsed ? item.label : undefined}><Icon name={item.icon} /><span>{item.label}</span></button>)}
+        {items.filter((item) => guestEnabled || item.page !== 'Guest Addition').map((item) => {
+          const locked = requiresPayment(item.page)
+          return (
+            <button
+              key={item.path}
+              className={activePage === item.page ? 'active' : ''}
+              disabled={locked}
+              onClick={() => onNavigate(item.page)}
+              title={locked ? `Complete payment to access ${item.label}` : isCollapsed ? item.label : undefined}
+            >
+              <Icon name={locked ? 'lock' : item.icon} /><span>{item.label}</span>
+            </button>
+          )
+        })}
       </nav>
       <div className="sidebar-footer">
         {profileOpen && <div className="profile-popup" role="dialog" aria-label="Student profile">

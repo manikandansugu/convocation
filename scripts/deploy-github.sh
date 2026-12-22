@@ -35,4 +35,4 @@ echo "Pushing '$CURRENT_BRANCH' to GitHub..."
 git push origin "$CURRENT_BRANCH"
 
 echo "Deployment triggered successfully."
-echo "Application URL: https://convocation.demosrmt.com/"
+echo "Configured login URL: https://manikandansugu.github.io/convocation/login"

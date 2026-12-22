@@ -1,7 +1,9 @@
+import { VerificationProgress } from '../components/VerificationProgress'
 import { Icon } from '../components/ui/Icon'
 import studentPhoto from '../assets/aadhithya-raj.jpg'
 
 interface IdentityVerificationPageProps {
+  totalSteps: 4 | 5
   onBack: () => void
   onStartVerification: (photoUrl: string) => void
   onPhotoCaptured?: (photoUrl: string) => void
@@ -9,7 +11,7 @@ interface IdentityVerificationPageProps {
   photoUrl?: string
 }
 
-export function IdentityVerificationPage({ onBack, onStartVerification, onPhotoCaptured, onNavigateToQueries, photoUrl }: IdentityVerificationPageProps) {
+export function IdentityVerificationPage({ totalSteps, onBack, onStartVerification, onPhotoCaptured, onNavigateToQueries, photoUrl }: IdentityVerificationPageProps) {
   const activePhoto = photoUrl || studentPhoto
 
   const handleCapture = () => {
@@ -19,19 +21,7 @@ export function IdentityVerificationPage({ onBack, onStartVerification, onPhotoC
 
   return (
     <div className="page prototype-page identity-page">
-      <div className="five-step-progress">
-        <span className="done">
-          <Icon name="check" size={16} />
-        </span>
-        <i className="done" />
-        <span className="active">2</span>
-        <i />
-        <span>3</span>
-        <i />
-        <span>4</span>
-        <i />
-        <span>5</span>
-      </div>
+      <VerificationProgress totalSteps={totalSteps} />
       <section className="panel identity-card">
         <div className="camera-preview">
           <div className="face-guide-wrap">

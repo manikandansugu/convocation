@@ -1,6 +1,12 @@
 import type { PageId } from '../../config/navigation'
 import { Icon, type IconName } from '../ui/Icon'
 
+function formatHeaderLabel(label: string) {
+  return label.replace(/\b[a-z]+\b/gi, (word) =>
+    /^(SRM|SRMIST|ID)$/i.test(word) ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1).toLowerCase(),
+  )
+}
+
 export interface HeaderProps {
   hideStatus?: boolean
   activePage: PageId
@@ -29,7 +35,7 @@ export function Header({ activePage, onOpenNavigation, title, subtitle, eyebrow,
     <div className="topbar-page-heading">
       {icon && <span className="topbar-page-icon"><Icon name={icon} size={22} /></span>}
       <div>
-        {eyebrow && <p>{eyebrow}</p>}
+        {eyebrow && <p>{formatHeaderLabel(eyebrow)}</p>}
         <div className="topbar-title">{title || activePage}</div>
         {subtitle && <span>{subtitle}</span>}
       </div>

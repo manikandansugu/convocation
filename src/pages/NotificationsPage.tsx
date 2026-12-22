@@ -106,7 +106,7 @@ export function NotificationsPage({ notifications, loading = false, error = '', 
                   <time>{query.createdAt}</time>
                 </div>
                 <h2>{query.subject}</h2>
-                <p>{latestMessage?.body || 'No reply has been added yet.'}</p>
+                <p>{latestMessage?.body || query.description || 'No reply has been added yet.'}</p>
                 <span className="notification-audience"><Icon name="file" size={13} /> {query.id} · {query.messages.length} {query.messages.length === 1 ? 'message' : 'messages'}</span>
               </div>
               <button type="button" className="notification-read-button" onClick={onOpenQueries}>View query</button>
