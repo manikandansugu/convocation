@@ -1,4 +1,5 @@
 import { API_BASE_URL } from './api'
+import type { ConvocationGuestDetail } from './student'
 import type { Guest, GuestFiles } from '../types/registration'
 
 // CampusTrust convocation lookups 1 (relationship) and 2 (Aadhaar side).
@@ -10,7 +11,7 @@ export const guestRelationships = [
   { id: 5, label: 'Guardian' },
   { id: 6, label: 'Other' },
 ] as const
-const aadhaarDocumentIds = { front: 7, back: 8 } as const
+export const aadhaarDocumentIds = { front: 7, back: 8 } as const
 const photoTypeIds: Record<string, number> = {
   'image/jpeg': 53,
   'application/pdf': 58,
@@ -46,6 +47,51 @@ async function readResult(response: Response): Promise<unknown> {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+interface GuestDocument {
+  convoc_guest_id?: number
+  document_type_id: number | string
+  original_document_name?: string | null
+  document_name_guid?: string | null
+  document_path?: string | null
+  document_file_type?: string | null
+}
+
+export interface SavedGuest extends ConvocationGuestDetail {
+  student_id: number
+  convoc_guest_id: number
+  relationship_id?: number
+  photo_file_name?: string | null
+  photo_file_type?: number | null
+  guest_documents?: GuestDocument[] | null
+  seat_no?: string | null
+}
+
+export async function getConvocationGuests(token: string, studentId: number | undefined, signal: AbortSignal): Promise<SavedGuest[]> {
+  if (!token || !studentId) throw new Error('Please sign in again to view guest details.')
+  const url = new URL('/api/convocationguest', API_BASE_URL)
+  url.search = new URLSearchParams({ pageNo: '0', recordCount: '0', studentID: String(studentId) }).toString()
+  const response = await fetch(url, {
+    headers: { accept: 'text/plain', Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+  })
+  if (!response.ok) throw new Error('Unable to load saved guest details.')
+  const rows = await readResult(response)
+  // The guest endpoint returns HTTP 200 with an empty text body for no guests.
+  if (rows === null || (typeof rows === 'string' && !rows.trim())) return []
+  // A malformed response cannot establish that registration is available.
+  if (!Array.isArray(rows) || !rows.every((guest): guest is SavedGuest =>
+    isRecord(guest) && Number(guest.student_id) > 0 && Number(guest.convoc_guest_id) > 0
+  )) throw new Error('Unable to load saved guest details.')
+  return rows.filter((guest) => Number(guest.student_id) === Number(studentId)).map((guest) => ({
+    ...guest,
+    relationship: guest.relationship?.trim() || guestRelationships.find(({ id }) => id === Number(guest.relationship_id))?.label,
+    guest_seat_no: guest.guest_seat_no ?? guest.seat_no,
+    guest_documents: guest.guest_documents?.filter((doc) =>
+      doc && (doc.convoc_guest_id == null || Number(doc.convoc_guest_id) === Number(guest.convoc_guest_id))),
+  }))
 }
 
 export async function saveConvocationGuest(

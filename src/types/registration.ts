@@ -13,6 +13,12 @@ export interface GuestFiles {
   back?: File
 }
 
+export interface PaymentReceipt {
+  paymentId?: string
+  amount: number
+  paidAt?: string
+}
+
 export interface Student {
   userRefId?: number | string | null
   registrationId?: string

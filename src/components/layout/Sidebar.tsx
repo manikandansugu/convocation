@@ -8,7 +8,7 @@ import { Icon } from '../ui/Icon'
 
 interface SidebarProps {
   items: BackendNavigationItem[]
-  requiresPayment: (page: PageId) => boolean
+  lockReason: (page: PageId) => string | undefined
   activePage: PageId
   isOpen: boolean
   isCollapsed: boolean
@@ -17,10 +17,10 @@ interface SidebarProps {
   onToggleCollapse: () => void
   onNavigate: (page: PageId) => void
   onLogout: () => void
-  guestEnabled: boolean
+  guestLabel: string | null
 }
 
-export function Sidebar({ items, requiresPayment, activePage, isOpen, isCollapsed, student = STUDENT, onClose, onToggleCollapse, onNavigate, onLogout, guestEnabled }: SidebarProps) {
+export function Sidebar({ items, lockReason, activePage, isOpen, isCollapsed, student = STUDENT, onClose, onToggleCollapse, onNavigate, onLogout, guestLabel }: SidebarProps) {
   const [profileOpen, setProfileOpen] = useState(false)
   const loginUserRefId = useSelector((state: RootState) => state.auth.loginResponse?.studentInfo.userDetails.userRefId)
   const userRefId = loginUserRefId ?? student.userRefId ?? '-'
@@ -62,17 +62,19 @@ export function Sidebar({ items, requiresPayment, activePage, isOpen, isCollapse
       </button>
       <nav className="main-nav" aria-label="Main navigation" tabIndex={0}>
         {/* <p className="nav-label">MAIN MENU</p> */}
-        {items.filter((item) => guestEnabled || item.page !== 'Guest Addition').map((item) => {
-          const locked = requiresPayment(item.page)
+        {items.map((item) => {
+          const label = item.page === 'Guest Addition' ? guestLabel : item.label
+          if (!label) return null
+          const reason = lockReason(item.page)
           return (
             <button
               key={item.path}
               className={activePage === item.page ? 'active' : ''}
-              disabled={locked}
+              disabled={Boolean(reason)}
               onClick={() => onNavigate(item.page)}
-              title={locked ? `Complete payment to access ${item.label}` : isCollapsed ? item.label : undefined}
+              title={reason ? `${reason} to access ${label}` : isCollapsed ? label : undefined}
             >
-              <Icon name={locked ? 'lock' : item.icon} /><span>{item.label}</span>
+              <Icon name={reason ? 'lock' : item.icon} /><span>{label}</span>
             </button>
           )
         })}

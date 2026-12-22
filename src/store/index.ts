@@ -11,7 +11,8 @@ const recoverInterruptedVerification = createTransform<VerificationState, Verifi
   } : state,
   { whitelist: ['verification'] },
 )
-const persistedAuth = persistReducer({ key: 'auth', version: 1, storage: sessionStorageAdapter, transforms: [recoverInterruptedVerification] }, authReducer)
+// Persist the completed status, but keep pass photos and guest details in memory only.
+const persistedAuth = persistReducer({ key: 'auth', version: 1, storage: sessionStorageAdapter, blacklist: ['pass', 'guestLookup'], transforms: [recoverInterruptedVerification] }, authReducer)
 
 export const store = configureStore({
   reducer: { auth: persistedAuth },

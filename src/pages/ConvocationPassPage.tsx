@@ -1,13 +1,14 @@
 import { Fragment, useEffect, useState } from 'react'
-import { useSelector } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import { toPng } from 'html-to-image'
 import JSZip from 'jszip'
 import { QRCodeSVG } from 'qrcode.react'
 import { Icon } from '../components/ui/Icon'
 import { CONVOCATION_DATE } from '../config/ceremony'
 import { REGISTRATION_ID, STUDENT } from '../config/student'
-import { generateConvocationStudentPass, getGuestPhotoPreview, guestPassPhotoFallback, guestPassPhotoUrl, passPhotoUrl, type ConvocationGuestDetail, type ConvocationStudentPassRecord } from '../services/student'
-import type { RootState } from '../store'
+import { getGuestPhotoPreview, guestPassPhotoFallback, guestPassPhotoUrl, passPhotoUrl, type ConvocationGuestDetail, type ConvocationStudentPassRecord } from '../services/student'
+import type { AppDispatch, RootState } from '../store'
+import { loadStudentPass } from '../store/auth'
 import type { Guest, Student } from '../types/registration'
 import studentPhoto from '../assets/aadhithya-raj.jpg'
 import convocationLogo from '../assets/srm-convocation-logo.png'
@@ -50,10 +51,11 @@ function PersonPass({ name, label, relationship, index, photoUrl, student, guest
   const isPrimaryStudent = index === 0
   const guestRegistration = guestData?.guest_convoc_reg_no?.trim()
   const passId = isPrimaryStudent ? basePassId : guestRegistration || `${basePassId}-G${index}`
-  const isDemoQr = !isPrimaryStudent && !guestRegistration
+  const guestQr = guestRegistration || guestData?.qr_link?.trim()
+  const isDemoQr = !isPrimaryStudent && !guestQr
   const qrValue = isPrimaryStudent
     ? passData?.stud_convoc_reg_no?.trim()
-    : guestRegistration || `DEMO-GUEST-${index}`
+    : guestQr || `DEMO-GUEST-${index}`
   const entryQr = qrValue
     ? <QRCodeSVG value={qrValue} size={150} level="H" includeMargin title={isDemoQr ? 'Demo guest QR' : 'Entry QR for ' + name} />
     : <span>QR not available</span>
@@ -144,7 +146,7 @@ function PersonPass({ name, label, relationship, index, photoUrl, student, guest
                 </div>
               )}
               {entryQr}
-              {/* <span>{isDemoQr ? 'DEMO QR' : 'SCAN AT ENTRY'}</span> */}
+              {isDemoQr && <span>DEMO QR</span>}
             </aside>
           </div>
 
@@ -462,55 +464,55 @@ export function GraduationDayLifecyclePanel({ onNavigateToSeating, onNavigateToM
 
 export function ConvocationPassPage({ guests, photoUrl, student = STUDENT, guestEnabled: guestFeatureEnabled = true }: ConvocationPassPageProps) {
   const [downloadStatus, setDownloadStatus] = useState<'idle' | 'working' | 'error'>('idle')
-  const [passData, setPassData] = useState<ConvocationStudentPassRecord | null>()
+  const dispatch = useDispatch<AppDispatch>()
+  const pass = useSelector((state: RootState) => state.auth.pass)
+  const passData = pass?.record
   const [guestPreviews, setGuestPreviews] = useState(() => new Map<string, string | undefined>())
   const token = useSelector((state: RootState) => state.auth.loginResponse?.token)
-  const studentId = useSelector((state: RootState) => state.auth.loginResponse?.studentInfo.profileDetails.studentId)
+  useEffect(() => {
+    if (!pass) void dispatch(loadStudentPass())
+  }, [dispatch, pass])
 
   useEffect(() => {
-    if (!token || !studentId) return
+    if (!token || !passData) return
     const controller = new AbortController()
     const { signal } = controller
-    generateConvocationStudentPass(token, studentId)
-      .then((record) => {
-        if (signal.aborted) return
-        setPassData(record)
-        if (!record) return
-        setGuestPreviews(new Map())
-        const names = new Set(record.student_guest_details?.map((guest) => guest.photo_file_name_gui?.trim()))
-        for (const fileName of names) {
-          if (!fileName) continue
-          getGuestPhotoPreview(token, fileName, signal)
-            .catch(() => undefined)
-            .then((photo) => {
-              // A settled request without a photo allows the existing guest fallbacks.
-              if (!signal.aborted) setGuestPreviews((previous) => new Map(previous).set(fileName, photo))
-            })
-        }
-      })
-      .catch(() => {
-        // Keep fallback student/guest details if the pass API fails.
-        if (!signal.aborted) setPassData(null)
-      })
+    const names = new Set(passData.student_guest_details?.map((guest) => guest.photo_file_name_gui?.trim()))
+    for (const fileName of names) {
+      if (!fileName) continue
+      getGuestPhotoPreview(token, fileName, signal)
+        .catch(() => undefined)
+        .then((photo) => {
+          if (!signal.aborted) setGuestPreviews((previous) => new Map(previous).set(fileName, photo))
+        })
+    }
     return () => controller.abort()
-  }, [token, studentId])
+  }, [token, passData])
 
-  const activeStudent: Student = passData
-    ? {
-        ...student,
-        name: passData.student_name || student.name,
-        registrationId: passData.stud_convoc_reg_no || student.registrationId,
-        degree: passData.stud_degree || student.degree,
-        program: passData.stud_program || student.program,
-        academicYear: passData.academic_year || student.academicYear,
-        email: passData.officialmail_id || student.email,
-        personalEmail: passData.personal_email || student.personalEmail,
-        mobile: passData.mobile_no || student.mobile,
-        seatNumber: passData.stud_seat_no || (passData.seat_id != null ? String(passData.seat_id) : student.seatNumber),
-      }
-    : student
+  if (pass?.failed) return (
+    <div className="page passes-page">
+      <div className="panel empty-guest-state" role="alert">
+        <strong>Unable to load your pass.</strong>
+        <button type="button" className="secondary-button" onClick={() => void dispatch(loadStudentPass())}>Retry</button>
+      </div>
+    </div>
+  )
+  if (!passData) return <div className="page passes-page" role="status">Loading your pass…</div>
 
-  const guestDetails = passData?.student_guest_details ?? []
+  const activeStudent: Student = {
+    ...student,
+    name: passData.student_name || student.name,
+    registrationId: passData.stud_convoc_reg_no || student.registrationId,
+    degree: passData.stud_degree || student.degree,
+    program: passData.stud_program || student.program,
+    academicYear: passData.academic_year || student.academicYear,
+    email: passData.officialmail_id || student.email,
+    personalEmail: passData.personal_email || student.personalEmail,
+    mobile: passData.mobile_no || student.mobile,
+    seatNumber: passData.stud_seat_no || (passData.seat_id != null ? String(passData.seat_id) : student.seatNumber),
+  }
+
+  const guestDetails = passData.student_guest_details ?? []
   const guestPhotos = guestDetails.map((guest) => {
     const fileName = guest.photo_file_name_gui?.trim()
     return {
@@ -518,23 +520,20 @@ export function ConvocationPassPage({ guests, photoUrl, student = STUDENT, guest
       photoLoading: Boolean(fileName && !guestPreviews.has(fileName)),
     }
   })
-  const passLoading = Boolean(token && studentId && passData === undefined)
   const photosLoading = guestPhotos.some((photo) => photo.photoLoading)
   const guestEnabled = guestFeatureEnabled || guestDetails.length > 0
-  const activeGuests: Guest[] = passData
-    ? guestDetails.map((guest) => ({
-        name: guest.guest_name || guest.name || 'Guest',
-        relationship: guest.relationship || guest.relation || 'Registered Guest',
-        aadhaarNumber: guest.aadhar_no || guest.aadhaar_no || guest.aadhaarNumber || '',
-        mobile: guest.mobile_no || '',
-        convocGuestId: guest.convoc_guest_id,
-        photoPreview: guestPassPhotoFallback(guest.photo_base64, [passData.photo_base64, photoUrl, student.photoUrl])
-          ?? (guest.convoc_guest_id ? guests.find((saved) => saved.convocGuestId === guest.convoc_guest_id)?.photoPreview : undefined),
-      }))
-    : guestEnabled ? guests.filter((guest) => guest.name.trim()) : []
+  const activeGuests: Guest[] = guestDetails.map((guest) => ({
+    name: guest.guest_name || guest.name || 'Guest',
+    relationship: guest.relationship || guest.relation || 'Registered Guest',
+    aadhaarNumber: guest.aadhar_no || guest.aadhaar_no || guest.aadhaarNumber || '',
+    mobile: guest.mobile_no || '',
+    convocGuestId: guest.convoc_guest_id,
+    photoPreview: guestPassPhotoFallback(guest.photo_base64, [passData.photo_base64, photoUrl, student.photoUrl])
+      ?? (guest.convoc_guest_id ? guests.find((saved) => saved.convocGuestId === guest.convoc_guest_id)?.photoPreview : undefined),
+  }))
 
-  const activeGuestCount = passData?.guest_count ?? activeGuests.length
-  const activeRegistrationNo = passData?.stud_convoc_reg_no || undefined
+  const activeGuestCount = passData.guest_count ?? activeGuests.length
+  const activeRegistrationNo = passData.stud_convoc_reg_no || undefined
 
   const filenameFor = (personName: string) =>
     personName.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-graduation-pass.png'
@@ -693,7 +692,7 @@ export function ConvocationPassPage({ guests, photoUrl, student = STUDENT, guest
                 passData={passData}
                 guestData={guestDetails[index]}
                 guestPreview={guestPhotos[index]?.guestPreview}
-                photoLoading={passLoading || guestPhotos[index]?.photoLoading}
+                photoLoading={guestPhotos[index]?.photoLoading}
                 guestAadhaarNumber={guest.aadhaarNumber}
                 linkedStudent={student}
                 guestEnabled={guestEnabled}
@@ -707,10 +706,10 @@ export function ConvocationPassPage({ guests, photoUrl, student = STUDENT, guest
       </section>}
 
       <div className="pass-download-options">
-        <button className="download-pass-button" onClick={downloadAllPasses} disabled={passLoading || photosLoading || downloadStatus === 'working'}>
+        <button className="download-pass-button" onClick={downloadAllPasses} disabled={photosLoading || downloadStatus === 'working'}>
           <Icon name="download" size={19}/> {photosLoading ? 'Loading guest photos…' : downloadStatus === 'working' ? 'Preparing Download…' : guestEnabled ? 'Download All Passes' : 'Download Student Pass'}
         </button>
-        <button className="print-pass-button" disabled={passLoading || photosLoading} onClick={() => window.print()}>
+        <button className="print-pass-button" disabled={photosLoading} onClick={() => window.print()}>
           <Icon name="file" size={18}/> Print / Save as PDF
         </button>
       </div>

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { GuestPhotoInput } from '../components/GuestPhotoInput'
+import { SavedGuestDetails } from '../components/SavedGuestDetails'
 import { Icon } from '../components/ui/Icon'
-import { aadhaarTypes, guestFileError, guestRelationships, validateGuestFiles } from '../services/guests'
+import { aadhaarTypes, guestFileError, guestRelationships, validateGuestFiles, type SavedGuest } from '../services/guests'
 import type { Guest, GuestFiles } from '../types/registration'
 
 const DEFAULT_MAX_GUESTS = 1
@@ -47,30 +48,53 @@ function AadhaarUpload({ index, side, file, onChange }: AadhaarUploadProps) {
   )
 }
 
-const buildGuestSlots = (initialGuests: Guest[], count: number): Guest[] =>
-  Array.from({ length: count }, (_, index) => initialGuests[index] || { name: '', relationship: '', aadhaarNumber: '' })
-
-interface GuestAdditionPageProps {
-  initialGuests: Guest[]
+interface GuestFormProps {
   maxGuests?: number
-  paidAmount?: number
+  passIssued: boolean
   onBack: () => void
   onContinue: (guests: Guest[]) => void
   onSaveGuest: (guest: Guest, index: number, files: GuestFiles) => Promise<number>
-  studentRegisterNumber?: string
 }
 
-export function GuestAdditionPage({ initialGuests, maxGuests = DEFAULT_MAX_GUESTS, paidAmount, onBack, onContinue, onSaveGuest, studentRegisterNumber = 'current-student' }: GuestAdditionPageProps) {
-  const disclaimerStorageKey = `convocation-guest-disclaimer-${studentRegisterNumber}`
+type GuestAdditionPageProps = { maxGuests?: number; paidAmount?: number } & (
+  | GuestFormProps
+  | { savedGuests: SavedGuest[]; onBack: () => void; onViewPass: () => void }
+)
+
+export function GuestAdditionPage(props: GuestAdditionPageProps) {
+  const { maxGuests = DEFAULT_MAX_GUESTS, paidAmount } = props
+  return (
+    <div className="page prototype-page guest-addition-page">
+      <div className="five-step-progress"><span className="done"><Icon name="check" size={13}/></span><i className="done"/><span className="done"><Icon name="check" size={13}/></span><i className="done"/><span className="done"><Icon name="check" size={13}/></span><i className="done"/><span className="active">4</span><i/><span>5</span></div>
+
+      <div className="guest-payment-note">
+        <Icon name={paidAmount != null ? 'check' : 'ticket'} size={17}/>
+        <div>
+          {paidAmount != null && <strong>Payment completed — ₹{paidAmount.toLocaleString('en-IN')}</strong>}
+          <span>{maxGuests === 1 ? 'One guest pass is' : `${maxGuests} guest passes are`} included in your registration. No additional payment is required.</span>
+        </div>
+      </div>
+
+      {'onViewPass' in props
+        ? <SavedGuestDetails guests={props.savedGuests} onBack={props.onBack} onViewPass={props.onViewPass} />
+        : <GuestForm {...props} />}
+    </div>
+  )
+}
+
+function GuestForm({ maxGuests = DEFAULT_MAX_GUESTS, passIssued, onBack, onContinue, onSaveGuest }: GuestFormProps) {
   const [addingGuests, setAddingGuests] = useState(false)
-  const [guests, setGuests] = useState<Guest[]>(() => buildGuestSlots(initialGuests || [], maxGuests))
+  const [guests, setGuests] = useState<Guest[]>(() =>
+    Array.from({ length: maxGuests }, () => ({ name: '', relationship: '', mobile: '', aadhaarNumber: '' })),
+  )
   const [guestFiles, setGuestFiles] = useState<Record<number, GuestFiles>>({})
   const [readingPhotos, setReadingPhotos] = useState<Record<number, boolean>>({})
   const processingPhoto = Object.values(readingPhotos).some(Boolean)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
-  const [disclaimerAccepted, setDisclaimerAccepted] = useState(() => window.localStorage.getItem(disclaimerStorageKey) === 'true')
+  const [disclaimerAccepted, setDisclaimerAccepted] = useState(false)
   const guestFormDisabled = !addingGuests || saving
+  const submitLabel = passIssued ? (addingGuests ? 'Save Guest' : 'View Passes') : 'Generate Passes'
   const submitDisabled = saving || (addingGuests && (
     processingPhoto || !disclaimerAccepted || Object.values(guestFiles).some(validateGuestFiles)
   ))
@@ -106,17 +130,6 @@ export function GuestAdditionPage({ initialGuests, maxGuests = DEFAULT_MAX_GUEST
     }
   }
 
-  const updateDisclaimerAcceptance = (accepted: boolean) => {
-    if (disclaimerAccepted) return
-    setDisclaimerAccepted(accepted)
-    window.localStorage.setItem(disclaimerStorageKey, String(accepted))
-    if (accepted) {
-      window.localStorage.setItem(`${disclaimerStorageKey}-accepted-at`, new Date().toISOString())
-    } else {
-      window.localStorage.removeItem(`${disclaimerStorageKey}-accepted-at`)
-    }
-  }
-
   const updateGuest = (index: number, field: keyof Guest, value: string) => {
     setGuests((current) =>
       current.map((guest, guestIndex) =>
@@ -131,86 +144,77 @@ export function GuestAdditionPage({ initialGuests, maxGuests = DEFAULT_MAX_GUEST
   }
 
   return (
-    <div className="page prototype-page guest-addition-page">
-      <div className="five-step-progress"><span className="done"><Icon name="check" size={13}/></span><i className="done"/><span className="done"><Icon name="check" size={13}/></span><i className="done"/><span className="done"><Icon name="check" size={13}/></span><i className="done"/><span className="active">4</span><i/><span>5</span></div>
-
-      <div className="guest-payment-note">
-        <Icon name={paidAmount != null ? 'check' : 'ticket'} size={17}/>
-        <div>
-          {paidAmount != null && <strong>Payment completed — ₹{paidAmount.toLocaleString('en-IN')}</strong>}
-          <span>{maxGuests === 1 ? 'One guest pass is' : `${maxGuests} guest passes are`} included in your registration. No additional payment is required.</span>
+    <form className="panel guest-addition-card" autoComplete="off" onSubmit={(event) => { event.preventDefault(); void submitGuests() }}>
+      <header style={{display:"flex", flexDirection:"column",justifyContent:"start",alignItems:"start"}}>
+        <div><p className="eyebrow">GUEST INFORMATION</p><h2>Who is joining you?</h2></div>
+        <label className="guest-opt-in">
+          <input
+            type="checkbox"
+            checked={addingGuests}
+            disabled={saving}
+            onChange={(event) => setAddingGuests(event.target.checked)}
+          />
+          {maxGuests === 1 ? 'Add Guest Details' : 'I want to add guests'}
+        </label>
+      </header>
+      {guests.length === 0 ? <div className="empty-guest-state"><Icon name="user" size={32}/><strong>No guests added</strong><span>You can continue and generate only your student pass.</span></div> :
+        <div className="guest-form-list">
+          {guests.map((guest, index) => <section className="guest-person-card" key={index}>
+            <fieldset className="guest-person-content" disabled={guestFormDisabled || Boolean(guest.convocGuestId)} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+              <div className="guest-fields two-fields">
+                <label><span>Guest name <b>*</b></span><input value={guest.name} onChange={(event) => updateGuest(index, 'name', event.target.value)} placeholder="Enter full name" required/></label>
+                <label><span>Relationship <b>*</b></span><select value={guest.relationship} onChange={(event) => updateGuest(index, 'relationship', event.target.value)} required><option value="">Select relationship</option>{guestRelationships.map(({ id, label }) => <option key={id} value={label}>{label}</option>)}</select></label>
+                <label><span>Mobile number <b>*</b></span><input type="tel" inputMode="numeric" value={guest.mobile || ''} onChange={(event) => updateGuest(index, 'mobile', event.target.value.replace(/\D/g, '').slice(0, 10))} pattern="[0-9]{10}" maxLength={10} placeholder="Enter 10-digit mobile number" required /></label>
+              </div>
+              <div className="aadhaar-section">
+                <div className="aadhaar-heading"><div><strong>Guest photo and Aadhaar</strong><span>A guest photo is required. Take a photo or choose a JPEG, PNG or PDF. Each file must be 2 MB or smaller.</span></div></div>
+                <div className="aadhaar-upload-grid">
+                  <GuestPhotoInput
+                    guestNumber={index + 1}
+                    photo={guest.photoPreview}
+                    photoFile={guestFiles[index]?.photo}
+                    onChange={(preview, file) => {
+                      updateGuest(index, 'photoPreview', preview)
+                      updateFile(index, 'photo', file)
+                    }}
+                    onProcessing={(busy) => setReadingPhotos((current) => ({ ...current, [index]: busy }))}
+                  />
+                  {(['front', 'back'] as const).map((side) => (
+                    <AadhaarUpload key={side} index={index} side={side} file={guestFiles[index]?.[side]} onChange={(file) => updateFile(index, side, file)} />
+                  ))}
+                </div>
+              <label className="aadhaar-number-field"><span>Aadhaar number <b>*</b></span><div><input value={guest.aadhaarNumber.replace(/\D/g, '').slice(0, 12).match(/.{1,4}/g)?.join(' ') || ''} onChange={(event) => updateGuest(index, 'aadhaarNumber', event.target.value.replace(/\D/g, '').slice(0, 12))} placeholder="Enter 12-digit Aadhaar number" inputMode="numeric" pattern="[0-9]{4} [0-9]{4} [0-9]{4}" maxLength={14} required/></div></label>
+              <p className="aadhaar-privacy">Selected photos and Aadhaar files will be uploaded when you save the guest details.</p>
+              </div>
+            </fieldset>
+          </section>)}
         </div>
+      }
+      <section className={`guest-disclaimer ${disclaimerAccepted ? 'accepted' : ''}`}>
+        <div className="guest-disclaimer-heading">
+          <span><Icon name="shield" size={18}/></span>
+          <div>
+            <strong>Guest Accommodation and Refreshments Disclaimer</strong>
+            <p>The university will not provide accommodation, food, or refreshments for accompanying guests.</p>
+          </div>
+        </div>
+        <label>
+          <input
+            type="checkbox"
+            checked={disclaimerAccepted}
+            disabled={guestFormDisabled || disclaimerAccepted}
+            onChange={(event) => setDisclaimerAccepted(event.target.checked)}
+            required
+          />
+          <span>I acknowledge that I must arrange and bear the cost of accommodation, food, and refreshments for my accompanying guest.</span>
+        </label>
+        <small>This acknowledgement is mandatory before a guest pass can be generated.</small>
+      </section>
+      {addingGuests && saveError && <p role="alert">{saveError}</p>}
+      <div className="screen-actions">
+        <button type="button" className="secondary-button" disabled={saving} onClick={onBack}>Back</button>
+        <button className="flow-primary" type="submit" disabled={submitDisabled}>{saving ? 'Saving guests…' : submitLabel} <Icon name="arrow" size={18}/></button>
       </div>
-
-      <form className="panel guest-addition-card" onSubmit={(event) => { event.preventDefault(); void submitGuests() }}>
-        <header style={{display:"flex", flexDirection:"column",justifyContent:"start",alignItems:"start"}}>
-          <div><p className="eyebrow">GUEST INFORMATION</p><h2>Who is joining you?</h2></div>
-          <label className="guest-opt-in">
-            <input
-              type="checkbox"
-              checked={addingGuests}
-              disabled={saving}
-              onChange={(event) => setAddingGuests(event.target.checked)}
-            />
-            {maxGuests === 1 ? 'Add Guest Details' : 'I want to add guests'}
-          </label>
-        </header>
-        {guests.length === 0 ? <div className="empty-guest-state"><Icon name="user" size={32}/><strong>No guests added</strong><span>You can continue and generate only your student pass.</span></div> :
-          <div className="guest-form-list">
-            {guests.map((guest, index) => <section className="guest-person-card" key={index}>
-              <fieldset className="guest-person-content" disabled={guestFormDisabled || Boolean(guest.convocGuestId)} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
-                <div className="guest-fields two-fields">
-                  <label><span>Guest name <b>*</b></span><input value={guest.name} onChange={(event) => updateGuest(index, 'name', event.target.value)} placeholder="Enter full name" required/></label>
-                  <label><span>Relationship <b>*</b></span><select value={guest.relationship} onChange={(event) => updateGuest(index, 'relationship', event.target.value)} required><option value="">Select relationship</option>{guestRelationships.map(({ id, label }) => <option key={id} value={label}>{label}</option>)}</select></label>
-                  <label><span>Mobile number <b>*</b></span><input type="tel" inputMode="numeric" value={guest.mobile || ''} onChange={(event) => updateGuest(index, 'mobile', event.target.value.replace(/\D/g, '').slice(0, 10))} pattern="[0-9]{10}" maxLength={10} placeholder="Enter 10-digit mobile number" required /></label>
-                </div>
-                <div className="aadhaar-section">
-                  <div className="aadhaar-heading"><div><strong>Guest photo and Aadhaar</strong><span>A guest photo is required. Take a photo or choose a JPEG, PNG or PDF. Each file must be 2 MB or smaller.</span></div></div>
-                  <div className="aadhaar-upload-grid">
-                    <GuestPhotoInput
-                      guestNumber={index + 1}
-                      photo={guest.photoPreview}
-                      photoFile={guestFiles[index]?.photo}
-                      onChange={(preview, file) => {
-                        updateGuest(index, 'photoPreview', preview)
-                        updateFile(index, 'photo', file)
-                      }}
-                      onProcessing={(busy) => setReadingPhotos((current) => ({ ...current, [index]: busy }))}
-                    />
-                    {(['front', 'back'] as const).map((side) => (
-                      <AadhaarUpload key={side} index={index} side={side} file={guestFiles[index]?.[side]} onChange={(file) => updateFile(index, side, file)} />
-                    ))}
-                  </div>
-                  <label className="aadhaar-number-field"><span>Aadhaar number <b>*</b></span><div><input value={guest.aadhaarNumber.replace(/\D/g, '').slice(0, 12).match(/.{1,4}/g)?.join(' ') || ''} onChange={(event) => updateGuest(index, 'aadhaarNumber', event.target.value.replace(/\D/g, '').slice(0, 12))} placeholder="5635 5362 8373" inputMode="numeric" pattern="[0-9]{4} [0-9]{4} [0-9]{4}" maxLength={14} required/></div></label>
-                  <p className="aadhaar-privacy">Selected photos and Aadhaar files will be uploaded when you select Generate Passes.</p>
-                </div>
-              </fieldset>
-            </section>)}
-          </div>
-        }
-        <section className={`guest-disclaimer ${disclaimerAccepted ? 'accepted' : ''}`}>
-          <div className="guest-disclaimer-heading">
-            <span><Icon name="shield" size={18}/></span>
-            <div>
-              <strong>Guest Accommodation and Refreshments Disclaimer</strong>
-              <p>The university will not provide accommodation, food, or refreshments for accompanying guests.</p>
-            </div>
-          </div>
-          <label>
-            <input
-              type="checkbox"
-              checked={disclaimerAccepted}
-              disabled={guestFormDisabled || disclaimerAccepted}
-              onChange={(event) => updateDisclaimerAcceptance(event.target.checked)}
-              required
-            />
-            <span>I acknowledge that I must arrange and bear the cost of accommodation, food, and refreshments for my accompanying guest.</span>
-          </label>
-          <small>This acknowledgement is mandatory before a guest pass can be generated.</small>
-        </section>
-        {addingGuests && saveError && <p role="alert">{saveError}</p>}
-        <div className="screen-actions"><button type="button" className="secondary-button" disabled={saving} onClick={onBack}>Back</button><button className="flow-primary" type="submit" disabled={submitDisabled}>{saving ? 'Saving guests…' : 'Generate Passes'} <Icon name="arrow" size={18}/></button></div>
-      </form>
-    </div>
+    </form>
   )
 }

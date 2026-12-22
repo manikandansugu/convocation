@@ -30,6 +30,18 @@ export interface ConvocationLocationDetails {
   venue_name?: string | null
 }
 
+export const CONVOCATION_STATUS_ID = {
+  faceVerified: 23,
+  paymentCompleted: 24,
+} as const
+
+export interface StudentStatus {
+  studentId?: number
+  convStatusId: number | string
+  statusName?: string | null
+  completedAt?: string | null
+}
+
 export interface ConvocationLoginResponse {
   token: string
   refreshToken: string
@@ -45,9 +57,21 @@ export interface ConvocationLoginResponse {
       [key: string]: unknown
     }
     profileDetails: LoginProfile
+    studentStatusList?: StudentStatus[] | null
     userAccess: LoginUserAccess[]
     LocationDetails: ConvocationLocationDetails | ConvocationLocationDetails[] | null
   }
+}
+
+export function getStudentStatus(
+  response: ConvocationLoginResponse | null,
+  convStatusId: number,
+) {
+  const info = response?.studentInfo
+  return info?.studentStatusList?.find((status) =>
+    Number(status?.convStatusId) === convStatusId &&
+    (status.studentId == null || Number(status.studentId) === Number(info.profileDetails.studentId))
+  )
 }
 
 export interface LoginScreen {

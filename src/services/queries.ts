@@ -1,4 +1,4 @@
-import type { QueryStatus, StudentQuery } from '../types/queries'
+import type { QueryAttachment, QueryMessage, QueryStatus, StudentQuery } from '../types/queries'
 import { API_BASE_URL } from './api'
 
 export interface NewConvocationQuery {
@@ -146,7 +146,7 @@ export async function saveConvocationComment(
   userId: number,
   text: string,
   attachment?: File,
-): Promise<number> {
+): Promise<QueryMessage> {
   if (!token || !Number.isSafeInteger(userId) || userId <= 0) {
     throw new Error('Please sign in again to send your reply.')
   }
@@ -174,12 +174,40 @@ export async function saveConvocationComment(
   })
   const result = response.ok ? Number(await response.text()) : 0
   if (!Number.isSafeInteger(result) || result <= 0) throw new Error('Unable to save your reply. Please try again.')
-  return result
+  return {
+    id: `saved-${result}-${Date.now()}`,
+    sender: 'Student',
+    body: payload.comments_text,
+    attachments: mapAttachments(attachments, queryId),
+    sentAt: new Date().toLocaleString('en-IN'),
+    channel: 'Portal',
+  }
 }
 
-interface QueryAttachment {
+interface AttachmentRecord {
+  query_id?: number | null
   original_attachment_name?: string | null
+  attachment_name_guid?: string | null
+  attachment_path?: string | null
+  attachment_file_type?: string | null
   original_document_name?: string | null
+  document_name_guid?: string | null
+  document_path?: string | null
+}
+
+function mapAttachments(files: AttachmentRecord[] | null | undefined, queryId: number, commentId?: number): QueryAttachment[] {
+  return (files ?? []).flatMap((file) => {
+    if (!file) return []
+    // For nested files the comments API returns the parent comment ID in query_id.
+    if (file.query_id != null && Number(file.query_id) !== Number(queryId) && Number(file.query_id) !== commentId) return []
+    const stored = file.attachment_name_guid?.trim() || file.attachment_path?.trim()
+      || file.document_name_guid?.trim() || file.document_path?.trim()
+    const fileName = stored?.split(/[/\\]/).pop() || ''
+    const name = file.original_attachment_name?.trim() || file.original_document_name?.trim() || fileName
+    if (!name) return []
+    const isPdf = file.attachment_file_type === '58' || /\.pdf$/i.test(name) || /\.pdf$/i.test(fileName)
+    return [{ name, fileName, isPdf }]
+  })
 }
 
 export interface ConvocationQueryRecord {
@@ -198,8 +226,8 @@ export interface ConvocationQueryRecord {
   query_status: string | null
   reply_count: number | null
   created_at?: string | null
-  query_attachments?: QueryAttachment[] | null
-  attachments?: QueryAttachment[] | null
+  query_attachments?: AttachmentRecord[] | null
+  attachments?: AttachmentRecord[] | null
 }
 
 // Convocation lookup group 10 uses Pending for tickets awaiting a response.
@@ -220,7 +248,6 @@ function queryStatus(record: ConvocationQueryRecord): QueryStatus {
 function mapQuery(record: ConvocationQueryRecord): StudentQuery {
   const id = String(record.query_id)
   const createdAt = record.created_at ? new Date(record.created_at).toLocaleString('en-IN') : '-'
-  const attachment = record.query_attachments?.[0] ?? record.attachments?.[0]
   return {
     id,
     ticketId: record.ticket_id || id,
@@ -228,7 +255,7 @@ function mapQuery(record: ConvocationQueryRecord): StudentQuery {
     subject: record.subject || '-',
     description: record.description?.trim(),
     email: '',
-    attachmentName: attachment?.original_attachment_name ?? attachment?.original_document_name ?? undefined,
+    attachments: mapAttachments(record.query_attachments ?? record.attachments, record.query_id),
     status: queryStatus(record),
     createdAt,
     replyCount: record.reply_count ?? 0,
@@ -279,6 +306,55 @@ export async function getConvocationQueryById(
     console.log(`GET /api/convocationquerybyid/${queryId} response`, data)
   }
   return { record, query: mapQuery(record) }
+}
+
+interface CommentRecord {
+  comment_id: number
+  query_id: number
+  commented_by: number
+  commented_by_name: string | null
+  comments_text: string | null
+  commented_at: string | null
+  comment_attachments: AttachmentRecord[] | null
+}
+
+function commentTime(value: string | null) {
+  if (!value) return '-'
+  // Preserve the API's day-first timestamps without parsing them as US dates.
+  if (/^\d{2}-\d{2}-\d{4} /.test(value)) return value
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '-' : date.toLocaleString('en-IN')
+}
+
+export async function getConvocationQueryComments(
+  token: string, queryId: number, userId: number, signal: AbortSignal, commentId?: number,
+): Promise<QueryMessage[]> {
+  if (!token || !Number.isSafeInteger(queryId) || queryId <= 0) throw new Error('Invalid query.')
+  const url = new URL('/api/convocationquerycomments', API_BASE_URL)
+  url.searchParams.set('queryid', String(queryId))
+  if (commentId != null) url.searchParams.set('commentid', String(commentId))
+  const response = await fetch(url, {
+    headers: { accept: 'application/json', Authorization: `Bearer ${token}` },
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+  })
+  if (!response.ok) throw new Error('Unable to load comments.')
+  if (response.status === 204) return []
+  const data = await readQueryResponse(response)
+  if (data == null) return []
+  if (!Array.isArray(data)) throw new Error('Unable to read comments.')
+  return (data as CommentRecord[])
+    .filter((item) => Number(item?.query_id) === queryId && Number(item.comment_id) > 0
+      && (commentId == null || Number(item.comment_id) === commentId))
+    .sort((a, b) => a.comment_id - b.comment_id)
+    .map((item) => ({
+      id: String(item.comment_id),
+      sender: Number(item.commented_by) === userId ? 'Student' : 'Administrator',
+      senderName: item.commented_by_name?.trim(),
+      body: item.comments_text ?? '',
+      sentAt: commentTime(item.commented_at),
+      channel: 'Portal',
+      attachments: mapAttachments(item.comment_attachments, queryId, Number(item.comment_id)),
+    }))
 }
 
 export async function reopenConvocationQuery(

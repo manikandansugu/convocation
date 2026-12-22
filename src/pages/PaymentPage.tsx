@@ -2,29 +2,29 @@ import { useState, type FormEvent } from 'react'
 import { Icon } from '../components/ui/Icon'
 import { GRADUATION_REGALIA_AMOUNT, REGISTRATION_AMOUNT } from '../config/student'
 import { processRazorpayPayment, type PaymentMethod } from '../services/razorpay'
-import type { PaymentReceipt } from '../store/usePaymentReceipt'
-import type { Student } from '../types/registration'
+import type { PaymentReceipt, Student } from '../types/registration'
 
 interface PaymentPageProps {
   student: Student
   receipt: PaymentReceipt | null
-  nextPage: 'Guest Addition' | 'Convocation Pass'
+  continueLabel: string
+  checkingGuests: boolean
   onContinue: () => void
   onBack: () => void
   onSuccess: (paymentId: string) => void
 }
 
-export function PaymentPage({ student, receipt, nextPage, onContinue, onBack, onSuccess }: PaymentPageProps) {
+export function PaymentPage({ student, receipt, continueLabel, checkingGuests, onContinue, onBack, onSuccess }: PaymentPageProps) {
   const [method, setMethod] = useState<PaymentMethod>('upi')
   const [isProcessing, setIsProcessing] = useState(false)
   const [paymentError, setPaymentError] = useState('')
   const registrationNo = student.registrationId || student.registerNumber
 
   if (receipt) {
-    const paidAt = new Date(receipt.paidAt)
+    const paidAt = receipt.paidAt ? new Date(receipt.paidAt) : null
     const timeZone = 'Asia/Kolkata'
-    const date = paidAt.toLocaleDateString('en-GB', { timeZone }).replaceAll('/', '-')
-    const time = paidAt.toLocaleTimeString('en-US', { timeZone, hour: '2-digit', minute: '2-digit' })
+    const date = paidAt?.toLocaleDateString('en-GB', { timeZone }).replaceAll('/', '-')
+    const time = paidAt?.toLocaleTimeString('en-US', { timeZone, hour: '2-digit', minute: '2-digit' })
 
     return (
       <div className="page payment-page">
@@ -38,12 +38,12 @@ export function PaymentPage({ student, receipt, nextPage, onContinue, onBack, on
           <dl>
             <div><dt>Student name</dt><dd>{student.name}</dd></div>
             <div><dt>Registration number</dt><dd>{registrationNo || '–'}</dd></div>
-            <div><dt>Paid on</dt><dd><time dateTime={receipt.paidAt}>{date} · {time} IST</time></dd></div>
-            <div><dt>Razorpay payment ID</dt><dd>{receipt.paymentId}</dd></div>
+            <div><dt>Paid on</dt><dd>{paidAt ? <time dateTime={receipt.paidAt}>{date} · {time} IST</time> : '–'}</dd></div>
+            <div><dt>Razorpay payment ID</dt><dd>{receipt.paymentId || '–'}</dd></div>
           </dl>
           <footer>
-            <button type="button" className="flow-primary" onClick={onContinue}>
-              Continue to {nextPage} <Icon name="arrow" size={18} />
+            <button type="button" className="flow-primary" onClick={onContinue} disabled={checkingGuests}>
+              {continueLabel} <Icon name="arrow" size={18} />
             </button>
           </footer>
         </article>

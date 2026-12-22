@@ -1,10 +1,17 @@
 export type QueryStatus = 'Open' | 'Pending' | 'Responded' | 'Resolved'
 
+export interface QueryAttachment {
+  name: string
+  fileName: string
+  isPdf: boolean
+}
+
 export interface QueryMessage {
   id: string
   sender: 'Student' | 'Administrator'
+  senderName?: string
   body: string
-  attachmentName?: string
+  attachments?: QueryAttachment[]
   sentAt: string
   channel: 'Portal' | 'Email'
 }
@@ -17,7 +24,7 @@ export interface StudentQuery {
   subject: string
   description?: string
   email: string
-  attachmentName?: string
+  attachments?: QueryAttachment[]
   status: QueryStatus
   createdAt: string
   messages: QueryMessage[]

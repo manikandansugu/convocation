@@ -4,10 +4,15 @@ import type { Student } from '../types/registration'
 
 interface StudentInformationPageProps {
   student?: Student
+  faceVerified: boolean
+  paymentCompleted: boolean
+  onViewPayment: () => void
   onContinue: () => void
 }
 
-export function StudentInformationPage({ student = STUDENT, onContinue }: StudentInformationPageProps) {
+export function StudentInformationPage({
+  student = STUDENT, faceVerified, paymentCompleted, onViewPayment, onContinue,
+}: StudentInformationPageProps) {
   return (
     <div className="page prototype-page student-info-page">
       <div className="five-step-progress" aria-label="Registration progress">
@@ -87,11 +92,17 @@ export function StudentInformationPage({ student = STUDENT, onContinue }: Studen
           </div>
         </div>
 
-        <div className="screen-actions">
-          <span/>
-          <button className="flow-primary" onClick={onContinue}>
-            Continue to Live Photo Capture <Icon name="arrow" size={18}/>
+        <div className="screen-actions student-verification-actions">
+          <button type="button" className="flow-primary" disabled={faceVerified} onClick={onContinue}>
+            {faceVerified
+              ? <><Icon name="check" size={18}/> Face already verified</>
+              : <>Continue to Live Photo Capture <Icon name="arrow" size={18}/></>}
           </button>
+          {faceVerified && (
+            <button type="button" className="flow-primary" onClick={onViewPayment}>
+              {paymentCompleted ? 'View Payment Receipt' : 'Continue to Payment'} <Icon name="arrow" size={18}/>
+            </button>
+          )}
         </div>
       </section>
     </div>

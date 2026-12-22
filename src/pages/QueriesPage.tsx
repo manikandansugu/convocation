@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { QueryAttachmentButton } from '../components/QueryAttachmentButton'
 import { Icon } from '../components/ui/Icon'
 import type { StudentQuery } from '../types/queries'
 import type { Student } from '../types/registration'
 import {
-  getConvocationQueryById, getQueryCategories, queryAttachmentType, reopenConvocationQuery,
+  getConvocationQueryById, getConvocationQueryComments, getQueryCategories, queryAttachmentType,
+  reopenConvocationQuery, saveConvocationComment,
   type ConvocationQueryRecord, type NewConvocationQuery, type QueryCategory,
 } from '../services/queries'
 
@@ -22,7 +24,6 @@ interface QueriesPageProps {
   error?: string
   onRetry?: () => void
   onSubmitQuery: (query: NewConvocationQuery) => Promise<void>
-  onReplyQuery: (queryId: string, body: string, attachment?: File) => Promise<void>
   showQueryForm: boolean
   onCloseQueryForm: () => void
   guestEnabled?: boolean
@@ -36,7 +37,7 @@ const ticketLabel = (query: StudentQuery) => {
 
 export function QueriesPage({
   queries, token, studentId, student, userId, onQueryChange, loading = false, error = '', onRetry,
-  onSubmitQuery, onReplyQuery, showQueryForm, onCloseQueryForm, guestEnabled = true,
+  onSubmitQuery, showQueryForm, onCloseQueryForm, guestEnabled = true,
 }: QueriesPageProps) {
   const [category, setCategory] = useState('')
   const [categoryState, setCategoryState] = useState<{
@@ -65,6 +66,7 @@ export function QueriesPage({
   const [submitError, setSubmitError] = useState('')
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({})
   const [view, setView] = useState<TicketView | null>(null)
+  const [commentsState, setCommentsState] = useState<'loading' | 'ready' | 'error' | 'saved'>('loading')
   const [failedPhotoUrl, setFailedPhotoUrl] = useState<string>()
   const detailRequest = useRef<AbortController | null>(null)
   useEffect(() => () => detailRequest.current?.abort(), [])
@@ -102,6 +104,25 @@ export function QueriesPage({
     setReplyError('')
   }
 
+  const loadComments = async (query: StudentQuery, afterSave = false) => {
+    const signal = detailRequest.current?.signal
+    if (!signal || signal.aborted) return
+    setCommentsState('loading')
+    try {
+      if (!token || !userId) throw new Error('Missing student session.')
+      const messages = await getConvocationQueryComments(token, Number(query.id), userId, signal)
+      if (signal.aborted) return
+      if (afterSave && messages.length < query.messages.length) {
+        setCommentsState('saved')
+        return
+      }
+      onQueryChange({ ...query, messages, replyCount: messages.length })
+      setCommentsState('ready')
+    } catch {
+      if (!signal.aborted) setCommentsState(afterSave ? 'saved' : 'error')
+    }
+  }
+
   const viewQuery = async (id: string) => {
     detailRequest.current?.abort()
     const controller = new AbortController()
@@ -113,17 +134,18 @@ export function QueriesPage({
       if (controller.signal.aborted) return
       onQueryChange(query)
       setView({ id, state: 'ready', record })
+      void loadComments(query)
     } catch {
       if (!controller.signal.aborted) setView({ id, state: 'error' })
     }
   }
 
   const reopenQuery = async () => {
-    if (view?.state !== 'ready' || !canReopen || updating || !token || !userId) return
+    if (view?.state !== 'ready' || !selectedQuery || !canReopen || updating || !token || !userId) return
     setView({ ...view, update: 'saving' })
     try {
       const query = await reopenConvocationQuery(token, userId, view.record)
-      onQueryChange(query)
+      onQueryChange({ ...selectedQuery, status: query.status })
       setView((current) => current?.id === view.id ? { ...view, update: 'success' } : current)
     } catch {
       setView((current) => current?.id === view.id ? { ...view, update: 'error' } : current)
@@ -159,14 +181,18 @@ export function QueriesPage({
     setReplyAttachmentInputKey((key) => key + 1)
   }
 
-  const submitReply = async (queryId: string) => {
-    const body = replyDrafts[queryId]?.trim() || ''
-    if (sendingReply || updating || (!body && !replyAttachment)) return
+  const submitReply = async (query: StudentQuery) => {
+    const body = replyDrafts[query.id]?.trim() || ''
+    if (sendingReply || updating || commentsState === 'loading' || (!body && !replyAttachment)) return
     setSendingReply(true)
     setReplyError('')
     try {
-      await onReplyQuery(queryId, body || 'Attachment shared.', replyAttachment ?? undefined)
-      clearReply(queryId)
+      if (!token || !userId) throw new Error('Please sign in again to send your reply.')
+      const saved = await saveConvocationComment(token, Number(query.id), userId, body || 'Attachment shared.', replyAttachment ?? undefined)
+      const updated = { ...query, messages: [...query.messages, saved], replyCount: (query.replyCount ?? 0) + 1 }
+      onQueryChange(updated)
+      clearReply(query.id)
+      void loadComments(updated, true)
     } catch (error) {
       setReplyError(error instanceof Error && !(error instanceof TypeError || error instanceof DOMException)
         ? error.message : 'Unable to send your reply. Please check your connection and try again.')
@@ -240,7 +266,7 @@ export function QueriesPage({
                 <select
                   className={`query-ticket-status ${selectedQuery.status.toLowerCase()}`}
                   value={selectedQuery.status}
-                  disabled={!canReopen || updating || sendingReply || !userId}
+                  disabled={!canReopen || updating || sendingReply || commentsState === 'loading' || !userId}
                   onChange={(event) => { if (event.target.value === 'reopen') void reopenQuery() }}
                 >
                   <option value={selectedQuery.status}>{updating ? 'Reopening…' : selectedQuery.status}</option>
@@ -271,20 +297,32 @@ export function QueriesPage({
                 <h2>{selectedQuery.subject}</h2>
                 {selectedQuery.description && <p className="query-description">{selectedQuery.description}</p>}
                 {selectedQuery.email && <p>Responses sent to {selectedQuery.email}</p>}
-                {selectedQuery.attachmentName && <span className="query-attachment-name"><Icon name="file" size={13} /> Attached: {selectedQuery.attachmentName}</span>}
+                {selectedQuery.attachments?.map((file, index) => (
+                  <QueryAttachmentButton key={`${file.fileName}-${index}`} file={file} token={token} />
+                ))}
               </div>
               {commentLabel && <span>{commentLabel}</span>}
             </header>
 
             <div className="query-conversation">
+              {commentsState === 'loading' && <div role="status">Loading comments…</div>}
+              {(commentsState === 'error' || commentsState === 'saved') && (
+                <div className="query-detail-notice" role="alert">
+                  {commentsState === 'saved' ? 'Reply saved. The conversation has not refreshed yet.' : 'Unable to load comments.'}
+                  <button type="button" className="query-view-button" disabled={sendingReply || updating}
+                    onClick={() => void loadComments(selectedQuery, commentsState === 'saved')}>Refresh comments</button>
+                </div>
+              )}
               {commentLabel && <div className="query-comment-count">Conversation · {commentLabel}</div>}
               {selectedQuery.messages.map((item) => (
                 <div className={`query-message ${item.sender === 'Administrator' ? 'admin' : 'student'}`} key={item.id}>
                   {item.sender === 'Student' ? studentAvatar : <span className="query-message-avatar"><Icon name="shield" size={15} /></span>}
                   <div>
-                    <div><strong>{item.sender === 'Student' ? studentName : item.sender}</strong><span>{item.channel === 'Email' && <Icon name="mail" size={12} />} {item.channel} · {item.sentAt}</span></div>
-                    <p>{item.body}</p>
-                    {item.attachmentName && <span className="query-message-attachment"><Icon name="file" size={13} /> {item.attachmentName}</span>}
+                    <div><strong>{item.sender === 'Student' ? studentName : item.senderName || item.sender}</strong><span>{item.channel === 'Email' && <Icon name="mail" size={12} />} {item.channel} · {item.sentAt}</span></div>
+                    {item.body && <p>{item.body}</p>}
+                    {item.attachments?.map((file, index) => (
+                      <QueryAttachmentButton key={`${file.fileName}-${index}`} file={file} token={token} comment />
+                    ))}
                   </div>
                 </div>
               ))}
@@ -310,7 +348,7 @@ export function QueriesPage({
                     </label>
                     <div className="query-reply-actions">
                       <button type="button" className="query-reply-cancel" disabled={sendingReply} onClick={() => clearReply(selectedQuery.id)}>Cancel</button>
-                      <button type="button" className="query-reply-submit" disabled={sendingReply || updating || (!replyDrafts[selectedQuery.id]?.trim() && !replyAttachment)} onClick={() => void submitReply(selectedQuery.id)}>
+                      <button type="button" className="query-reply-submit" disabled={sendingReply || updating || commentsState === 'loading' || (!replyDrafts[selectedQuery.id]?.trim() && !replyAttachment)} onClick={() => void submitReply(selectedQuery)}>
                         {sendingReply ? 'Sending…' : 'Reply'}
                       </button>
                     </div>

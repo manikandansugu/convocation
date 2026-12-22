@@ -19,31 +19,27 @@ import { StudentInformationPage } from './pages/StudentInformationPage'
 import { KitDetailsPage } from './pages/KitDetailsPage'
 import { PhotoGalleryPage } from './pages/PhotoGalleryPage'
 import { LoginPage, type StaffTab } from './pages/LoginPage'
-import { getLoginGuestCount, LOGIN_RESPONSE_KEY } from './services/auth'
+import { CONVOCATION_STATUS_ID, getLoginGuestCount, getStudentStatus, LOGIN_RESPONSE_KEY } from './services/auth'
 // import { IDVS_CALLBACK_URL } from './services/verification'
 import { useDispatch, useSelector } from 'react-redux'
 import { persistor, type AppDispatch, type RootState } from './store'
 import { usePaymentReceipt } from './store/usePaymentReceipt'
-import { loggedOut, photoCaptured, selectStudent, staffLoggedIn, studentLoggedIn, verificationReset } from './store/auth'
+import { loadStudentGuests, loadStudentPass, loggedOut, photoCaptured, selectStudent, staffLoggedIn, studentLoggedIn, verificationReset } from './store/auth'
 import { StaffPortalPage } from './pages/StaffPortalPage'
 import type { Guest } from './types/registration'
 import type { ConvocationNotification } from './types/notifications'
 import { getNotifications, markNotificationsRead } from './services/notifications'
 import { getCeremonyDetails } from './services/ceremony'
 import type { StudentQuery } from './types/queries'
-import { getConvocationQueries, saveConvocationComment, saveConvocationQuery } from './services/queries'
+import { getConvocationQueries, saveConvocationQuery } from './services/queries'
 import { saveConvocationGuest } from './services/guests'
 import type { CertificateStatus, CertificateStatusMap } from './types/certificate'
 import './App.css'
 import './styles/typography.css'
 
-const DEFAULT_GUESTS: Guest[] = [
-  { name: '', relationship: '', aadhaarNumber: '' },
-]
-
 const SESSION_KEY = 'convocation-portal-session'
 
-// Query history and details return a reply count without the saved comment text.
+// A history refresh has counts only. Keep the thread until View fetches it again.
 function keepSavedReplies(query: StudentQuery, previous?: StudentQuery): StudentQuery {
   if (!previous?.messages.length || query.messages.length) return query
   return {
@@ -83,8 +79,17 @@ function App() {
   const isAuthenticated = auth.role !== null
   const userRole = auth.role || 'student'
   const studentInfo = useSelector(selectStudent)
-  const { receipt, recordPayment } = usePaymentReceipt(auth.loginResponse?.studentInfo.profileDetails.studentId)
-  const requiresPayment = (page: PageId) => !receipt && (page === 'Guest Addition' || page === 'Convocation Pass')
+  const studentId = auth.loginResponse?.studentInfo.profileDetails.studentId
+  const verifiedAtLogin = Boolean(getStudentStatus(auth.loginResponse, CONVOCATION_STATUS_ID.faceVerified))
+  const faceVerified = verifiedAtLogin ||
+    (auth.verification.status === 'success' && auth.verification.studentId === studentId)
+  const completedPayment = getStudentStatus(auth.loginResponse, CONVOCATION_STATUS_ID.paymentCompleted)
+  const { receipt, recordPayment } = usePaymentReceipt(studentId, completedPayment)
+  const registrationLock = (page: PageId) => {
+    if (page !== 'Payment' && page !== 'Guest Addition' && page !== 'Convocation Pass') return
+    if (!faceVerified) return { redirect: 'Face Verification Consent', reason: 'Complete face verification' } as const
+    if (page !== 'Payment' && !receipt) return { redirect: 'Payment', reason: 'Complete payment' } as const
+  }
   const currentFaculty = auth.faculty
   const currentStaff = auth.staff
   const [staffInitialTab, setStaffInitialTab] = useState<StaffTab>('instructions')
@@ -101,14 +106,26 @@ function App() {
   }, [location.pathname])
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [guests, setGuests] = useState<Guest[]>(DEFAULT_GUESTS)
+  const [guests, setGuests] = useState<Guest[]>([])
   const loginGuestCount = getLoginGuestCount(auth.loginResponse)
   const guestEnabled = loginGuestCount !== null
     ? loginGuestCount > 0
     : window.localStorage.getItem('convocation-guest-enabled') !== 'false'
   const registrationStepCount = guestEnabled ? 5 : 4
   const maxGuestsAllowed = loginGuestCount && loginGuestCount > 0 ? loginGuestCount : 1
-  const queryStudentId = auth.loginResponse?.studentInfo.profileDetails.studentId
+  const savedGuests = auth.guestLookup?.guests
+  const hasGuest = Boolean(savedGuests?.length)
+  const guestLabel = hasGuest ? 'Guest' : 'Guest Addition'
+  const canAccessGuests = guestEnabled && !registrationLock('Guest Addition')
+  const guestCheckRequired = canAccessGuests && !savedGuests
+  const onGuestPage = activePage === 'Guest Addition'
+  useEffect(() => {
+    if (auth.role !== 'student' || !studentId || !canAccessGuests) return
+    void dispatch(loadStudentGuests(onGuestPage ? 'refresh' : 'initial'))
+  }, [dispatch, auth.role, studentId, canAccessGuests, onGuestPage])
+
+  const retryGuestCheck = () => { void dispatch(loadStudentGuests('refresh')) }
+  const queryStudentId = studentId
   const notificationStudentId = auth.loginResponse?.studentInfo.userDetails.userRefId ?? queryStudentId
   const queryToken = auth.loginResponse?.token
   const queryOwner = `${queryStudentId ?? ''}:${queryToken ?? ''}`
@@ -199,6 +216,7 @@ function App() {
   }
 
   const showVerificationResultPreview = (photoUrl: string) => {
+    if (faceVerified) return
     setCapturedPhotoUrl(photoUrl)
     navigateTo('Face Verification Consent')
   }
@@ -257,7 +275,7 @@ function App() {
           student={studentInfo}
           userId={auth.loginResponse?.studentInfo.userDetails.userId}
           onQueryChange={(updated) => setQueries((items) => items.map((item) =>
-            item.id === updated.id ? keepSavedReplies(updated, item) : item
+            item.id === updated.id ? updated : item
           ))}
           loading={queriesLoading}
           error={queryError || (!queryToken || queryStudentId == null ? 'Please sign in again to load support history.' : '')}
@@ -271,23 +289,6 @@ function App() {
             setQueryHistory((current) => ({ ...current, error: '', loaded: false }))
             setQueryRetry((value) => value + 1)
           }}
-          onReplyQuery={async (queryId, body, attachment) => {
-            const userId = auth.loginResponse?.studentInfo.userDetails.userId
-            if (!queryToken || !userId) throw new Error('Please sign in again to send your reply.')
-            const result = await saveConvocationComment(queryToken, Number(queryId), userId, body, attachment)
-            setQueries((items) => items.map((query) => query.id !== queryId ? query : {
-              ...query,
-              replyCount: (query.replyCount ?? query.messages.length) + 1,
-              messages: [...query.messages, {
-                id: `${queryId}-${result}-${query.messages.length}`,
-                sender: 'Student',
-                body,
-                attachmentName: attachment?.name,
-                sentAt: new Date().toLocaleString('en-IN'),
-                channel: 'Portal',
-              }],
-            }))
-          }}
           showQueryForm={queryFormOpen}
           guestEnabled={guestEnabled}
           onCloseQueryForm={() => setQueryFormOpen(false)}
@@ -298,6 +299,9 @@ function App() {
       return (
         <StudentInformationPage
           student={studentInfo}
+          faceVerified={faceVerified}
+          paymentCompleted={Boolean(receipt)}
+          onViewPayment={() => navigateTo('Payment')}
           onContinue={() => showVerificationResultPreview(studentInfo.photoUrl || '')}
         />
       )
@@ -348,35 +352,65 @@ function App() {
       )
     }
     if (activePage === 'Payment') {
-      const nextPage = guestEnabled ? 'Guest Addition' : 'Convocation Pass'
+      const nextPage = guestEnabled && !hasGuest ? 'Guest Addition' : 'Convocation Pass'
       const continueAfterPayment = () => navigateTo(nextPage)
       return <PaymentPage
         student={studentInfo}
         receipt={receipt}
-        nextPage={nextPage}
-        onContinue={continueAfterPayment}
-        onBack={() => navigateTo('ID Verification')}
+        continueLabel={guestCheckRequired
+          ? auth.guestLookup?.failed ? 'Retry guest lookup' : 'Checking guest details…'
+          : hasGuest || (!guestEnabled && auth.passIssuedThisSession) ? 'View Passes' : `Continue to ${nextPage}`}
+        checkingGuests={guestCheckRequired && !auth.guestLookup?.failed}
+        onContinue={guestCheckRequired ? retryGuestCheck : continueAfterPayment}
+        onBack={() => navigateTo('Student Information')}
         onSuccess={(paymentId) => {
           recordPayment(paymentId)
           continueAfterPayment()
         }}
       />
     }
-    if (activePage === 'Guest Addition') {
-      const studentId = auth.loginResponse?.studentInfo.profileDetails.studentId
-      return <GuestAdditionPage key={`${studentId}-${maxGuestsAllowed}`} paidAmount={receipt?.amount} studentRegisterNumber={studentInfo.registerNumber} initialGuests={guests} maxGuests={maxGuestsAllowed} onBack={() => navigateTo('Payment')} onSaveGuest={async (guest, index, files) => {
-        if (!queryToken || !studentId) throw new Error('Please sign in again to save guest details.')
-        const id = await saveConvocationGuest(queryToken, studentId, guest, files, index + 1)
-        setGuests((current) => {
-          const saved = [...current]
-          saved[index] = { ...guest, convocGuestId: id }
-          return saved
-        })
-        return id
-      }} onContinue={(updatedGuests) => {
-        setGuests(updatedGuests)
-        navigateTo('Convocation Pass')
-      }} />
+    if (guestCheckRequired && (onGuestPage || (activePage === 'Convocation Pass' && !auth.pass))) {
+      return <div className="page guest-addition-page">
+        {auth.guestLookup?.failed ? (
+          <div className="panel empty-guest-state" role="alert">
+            <strong>Unable to check your guest details.</strong>
+            <button type="button" className="secondary-button" onClick={retryGuestCheck}>Retry</button>
+          </div>
+        ) : <p role="status">Checking guest details…</p>}
+      </div>
+    }
+    if (onGuestPage) {
+      if (savedGuests?.length) return <GuestAdditionPage
+        key={studentId}
+        savedGuests={savedGuests}
+        paidAmount={receipt?.amount}
+        maxGuests={maxGuestsAllowed}
+        onBack={() => navigateTo('Payment')}
+        onViewPass={() => navigateTo('Convocation Pass')}
+      />
+      if (auth.pass && !auth.pass.failed && !auth.pass.record) return <div className="page" role="status">Preparing your pass…</div>
+      return <GuestAdditionPage
+        key={`${studentId}-${maxGuestsAllowed}`}
+        paidAmount={receipt?.amount}
+        maxGuests={maxGuestsAllowed}
+        passIssued={auth.passIssuedThisSession}
+        onBack={() => navigateTo('Payment')}
+        onSaveGuest={async (guest, index, files) => {
+          if (!queryToken || !studentId) throw new Error('Please sign in again to save guest details.')
+          if (index === 0) {
+            const result = await dispatch(loadStudentGuests('beforeSave'))
+            if (!loadStudentGuests.fulfilled.match(result)) throw new Error('Unable to check your guest details. Please try again.')
+            if (result.payload.length) throw new Error('A guest is already registered.')
+          }
+          return saveConvocationGuest(queryToken, studentId, guest, files, index + 1)
+        }}
+        onContinue={(updatedGuests) => {
+          setGuests(updatedGuests)
+          void dispatch(loadStudentPass(updatedGuests.length ? 'guestAdded' : undefined))
+          if (updatedGuests.length) void dispatch(loadStudentGuests('afterSave'))
+          navigateTo('Convocation Pass')
+        }}
+      />
     }
     return (
       <ConvocationPassPage
@@ -391,7 +425,7 @@ function App() {
   }
 
   const logout = () => {
-    setGuests(DEFAULT_GUESTS)
+    setGuests([])
     window.sessionStorage.removeItem(SESSION_KEY)
     window.sessionStorage.removeItem(LOGIN_RESPONSE_KEY)
     dispatch(loggedOut())
@@ -528,7 +562,7 @@ function App() {
         }
       case 'Guest Addition':
         return {
-          title: 'Guest Addition',
+          title: guestLabel,
           subtitle: '',
           eyebrow: 'ACCOMPANYING GUESTS',
           icon: 'user',
@@ -537,7 +571,7 @@ function App() {
       case 'Convocation Pass':
         return {
           title: 'Graduation Day Passes',
-          subtitle: `${guestEnabled ? guests.length + 1 : 1} individual QR pass${guestEnabled && guests.length ? 'es' : ''} generated with complete event day milestones.`,
+          subtitle: 'View and download your graduation day passes.',
           eyebrow: 'REGISTRATION COMPLETE',
           icon: 'ticket',
           status: { label: guestEnabled ? 'Step 5 of 5' : 'Step 4 of 4', icon: 'check', tone: 'success' },
@@ -553,7 +587,13 @@ function App() {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
   if (location.pathname === '/login') {
-    if (isAuthenticated) return <Navigate to={userRole === 'staff' ? '/staff/instructions' : homePath} replace />
+    if (isAuthenticated) {
+      const requestedPath = (location.state as { from?: string } | null)?.from
+      const staffLogin = userRole === 'staff'
+      const fallback = staffLogin ? `/staff/${staffInitialTab}` : homePath
+      const destination = requestedPath && requestedPath.startsWith('/staff/') === staffLogin ? requestedPath : fallback
+      return <Navigate to={destination} replace />
+    }
     return (
       <LoginPage
         onLogin={(role, payload) => {
@@ -564,13 +604,6 @@ function App() {
             dispatch(staffLoggedIn({ staff: payload?.staff, faculty: payload?.faculty }))
           }
           setStaffInitialTab(payload?.initialTab || 'instructions')
-          const requestedPath = (location.state as { from?: string } | null)?.from
-          const loginNavigation = getBackendNavigation(payload?.loginResponse?.studentInfo.userAccess, import.meta.env.BASE_URL)
-          const loginHome = loginNavigation.find((item) => item.page === 'Instructions')?.path ?? loginNavigation[0]?.path ?? pageRoutes.Instructions
-          navigate(role === 'staff'
-            ? requestedPath?.startsWith('/staff/') ? requestedPath : `/staff/${payload?.initialTab || 'instructions'}`
-            : requestedPath && !requestedPath.startsWith('/staff') ? requestedPath : loginHome,
-          { replace: true })
         }}
       />
     )
@@ -592,14 +625,23 @@ function App() {
   }
 
   if (location.pathname.startsWith('/staff/')) return <Navigate to={homePath} replace />
-  if (requiresPayment(activePage)) return <Navigate to={routeFor('Payment')} replace />
+  if (faceVerified && (activePage === 'ID Verification' || activePage === 'Face Verification Consent')) {
+    return <Navigate to={routeFor('Student Information')} replace />
+  }
+  if (verifiedAtLogin && activePage === 'Face Verification Result') return <Navigate to={routeFor('Payment')} replace />
+  const lock = registrationLock(activePage)
+  if (lock) return <Navigate to={routeFor(lock.redirect)} replace />
+  // Opening the pass menu must not generate a pass before the guest step.
+  if (guestEnabled && savedGuests?.length === 0 && !auth.passIssuedThisSession && !auth.pass && activePage === 'Convocation Pass') {
+    return <Navigate to={routeFor('Guest Addition')} replace />
+  }
   if (!guestEnabled && activePage === 'Guest Addition') return <Navigate to={routeFor('Convocation Pass')} replace />
 
   return (
     <div className="app-shell">
       <Sidebar
         items={backendNavigation}
-        requiresPayment={requiresPayment}
+        lockReason={(page) => registrationLock(page)?.reason}
         activePage={activePage}
         isOpen={sidebarOpen}
         isCollapsed={sidebarCollapsed}
@@ -608,7 +650,7 @@ function App() {
         onToggleCollapse={() => setSidebarCollapsed((collapsed) => !collapsed)}
         onNavigate={navigateTo}
         onLogout={logout}
-        guestEnabled={guestEnabled}
+        guestLabel={guestEnabled ? guestLabel : null}
       />
       <main className={`main-content ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
         <Header
