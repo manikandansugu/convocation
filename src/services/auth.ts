@@ -30,21 +30,23 @@ export interface ConvocationLocationDetails {
   venue_name?: string | null
 }
 
-export const CONVOCATION_STATUS_ID = {
-  faceVerified: 23,
-  paymentCompleted: 24,
-} as const
-
 export interface StudentStatus {
   studentId?: number
-  convStatusId: number | string
-  statusName?: string | null
-  completedAt?: string | null
+  faceVerificationStatus?: string | null
+  paymentStatus?: string | null
+  guestStatus?: string | null
+  studentPassStatus?: string | null
+  guestPassStatus?: string | null
+  paymentCompletedAt?: string | null
 }
+
+// Current login responses use one object. Older responses may contain an array.
+type StudentStatusList = StudentStatus | (StudentStatus | null)[] | null
 
 export interface ConvocationLoginResponse {
   token: string
   refreshToken: string
+  studentStatusList?: StudentStatusList
   studentInfo: {
     success: boolean
     statusCode: number
@@ -57,21 +59,62 @@ export interface ConvocationLoginResponse {
       [key: string]: unknown
     }
     profileDetails: LoginProfile
-    studentStatusList?: StudentStatus[] | null
+    studentStatusList?: StudentStatusList
     userAccess: LoginUserAccess[]
     LocationDetails: ConvocationLocationDetails | ConvocationLocationDetails[] | null
   }
 }
 
-export function getStudentStatus(
-  response: ConvocationLoginResponse | null,
-  convStatusId: number,
-) {
+function matchesStatus(value: unknown, expected: string) {
+  return typeof value === 'string' && value.trim().toLowerCase() === expected
+}
+
+function studentStatusRecord(response: ConvocationLoginResponse | null) {
   const info = response?.studentInfo
-  return info?.studentStatusList?.find((status) =>
-    Number(status?.convStatusId) === convStatusId &&
-    (status.studentId == null || Number(status.studentId) === Number(info.profileDetails.studentId))
+  const list = info?.studentStatusList ?? response?.studentStatusList ?? []
+  // Use one student's snapshot. Never combine partial or legacy status rows.
+  return (Array.isArray(list) ? list : [list]).find((row) =>
+    row && typeof row === 'object' &&
+    (row.studentId == null || Number(row.studentId) === Number(info?.profileDetails.studentId)) &&
+    ('faceVerificationStatus' in row || 'paymentStatus' in row || 'guestStatus' in row ||
+      'studentPassStatus' in row || 'guestPassStatus' in row)
   )
+}
+
+export function withStudentStatus(response: ConvocationLoginResponse, changes: StudentStatus = {}): ConvocationLoginResponse {
+  const current = studentStatusRecord(response)
+  const studentStatusList = {
+    faceVerificationStatus: '',
+    paymentStatus: '',
+    guestStatus: '',
+    studentPassStatus: '',
+    guestPassStatus: '',
+    ...current,
+    ...changes,
+  }
+  // A stale pass flag from a login without a guest cannot belong to a newly added guest.
+  if (changes.guestStatus === 'Added' && !matchesStatus(current?.guestStatus, 'added')
+    && matchesStatus(current?.guestPassStatus, 'generated') && changes.guestPassStatus == null) {
+    studentStatusList.guestPassStatus = ''
+  }
+  // Keep the status in the same location as the API supplied it.
+  if (response.studentInfo.studentStatusList == null && 'studentStatusList' in response) {
+    return { ...response, studentStatusList }
+  }
+  return { ...response, studentInfo: { ...response.studentInfo, studentStatusList } }
+}
+
+export function getStudentStatus(response: ConvocationLoginResponse | null) {
+  const status = studentStatusRecord(response)
+  const guestAdded = matchesStatus(status?.guestStatus, 'added')
+  return {
+    faceVerified: matchesStatus(status?.faceVerificationStatus, 'verified'),
+    paid: matchesStatus(status?.paymentStatus, 'paid'),
+    guestAdded,
+    studentPassGenerated: matchesStatus(status?.studentPassStatus, 'generated'),
+    guestPassGenerated: guestAdded && matchesStatus(status?.guestPassStatus, 'generated'),
+    paymentCompletedAt: typeof status?.paymentCompletedAt === 'string' ? status.paymentCompletedAt : undefined,
+  }
 }
 
 export interface LoginScreen {

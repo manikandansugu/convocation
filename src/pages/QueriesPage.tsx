@@ -207,7 +207,6 @@ export function QueriesPage({
         <section className="panel query-form-panel">
           <div className="panel-header">
             <div><p className="eyebrow">NEW QUERY</p><h2>Queries & Support</h2></div>
-            <span className="query-response-time"><Icon name="clock" size={14} /> Response within 1 working day</span>
           </div>
           <div className="query-form-grid">
             <div>
@@ -248,7 +247,6 @@ export function QueriesPage({
           </div>
           {submitError && <p role="alert">{submitError}</p>}
           <div className="query-form-footer">
-            <p><Icon name="mail" size={15} /> The administrator’s reply will be recorded here and communicated by email.</p>
             <button type="button" disabled={submitting || categoriesLoading || Boolean(categoryError) || !selectedCategory || !subject.trim() || !message.trim()} onClick={submitQuery}>{submitting ? 'Submitting…' : 'Submit query'} <Icon name="arrow" size={16} /></button>
           </div>
         </section>
@@ -292,16 +290,16 @@ export function QueriesPage({
           {selectedQuery && (
           <article className="panel query-ticket-detail-panel">
             <header className="query-ticket-detail-header">
-              <div>
-                <div className="query-ticket-detail-meta"><span className="query-ticket-id">{ticketLabel(selectedQuery)}</span><span className="query-ticket-category">{selectedQuery.category}</span></div>
+              <div className="query-ticket-detail-meta">
+                <span className="query-ticket-id">{ticketLabel(selectedQuery)}</span>
                 <h2>{selectedQuery.subject}</h2>
-                {selectedQuery.description && <p className="query-description">{selectedQuery.description}</p>}
-                {selectedQuery.email && <p>Responses sent to {selectedQuery.email}</p>}
-                {selectedQuery.attachments?.map((file, index) => (
-                  <QueryAttachmentButton key={`${file.fileName}-${index}`} file={file} token={token} />
-                ))}
+                <span className="query-ticket-category"><Icon name="tag" size={15} />{selectedQuery.category}</span>
               </div>
-              {commentLabel && <span>{commentLabel}</span>}
+              {selectedQuery.description && <p className="query-description">{selectedQuery.description}</p>}
+              {selectedQuery.email && <p>Responses sent to {selectedQuery.email}</p>}
+              {selectedQuery.attachments?.map((file, index) => (
+                <QueryAttachmentButton key={`${file.fileName}-${index}`} file={file} token={token} />
+              ))}
             </header>
 
             <div className="query-conversation">
@@ -318,7 +316,10 @@ export function QueriesPage({
                 <div className={`query-message ${item.sender === 'Administrator' ? 'admin' : 'student'}`} key={item.id}>
                   {item.sender === 'Student' ? studentAvatar : <span className="query-message-avatar"><Icon name="shield" size={15} /></span>}
                   <div>
-                    <div><strong>{item.sender === 'Student' ? studentName : item.senderName || item.sender}</strong><span>{item.channel === 'Email' && <Icon name="mail" size={12} />} {item.channel} · {item.sentAt}</span></div>
+                    <div>
+                      <strong>{item.sender === 'Student' ? studentName : item.senderName || item.sender}</strong>
+                      <span>{item.channel === 'Email' && <><Icon name="mail" size={12} /> Email · </>}{item.sentAt}</span>
+                    </div>
                     {item.body && <p>{item.body}</p>}
                     {item.attachments?.map((file, index) => (
                       <QueryAttachmentButton key={`${file.fileName}-${index}`} file={file} token={token} comment />

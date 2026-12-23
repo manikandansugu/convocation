@@ -1,3 +1,4 @@
+import { CONVOCATION_NAME } from '../../config/ceremony'
 import type { PageId } from '../../config/navigation'
 import { Icon, type IconName } from '../ui/Icon'
 
@@ -50,7 +51,7 @@ export function Header({ activePage, onOpenNavigation, title, subtitle, eyebrow,
           {status.icon && <Icon name={status.icon} size={15} />} {status.label}
         </span>
       ) : (
-        <div className="status-pill"><span /> Convocation 2026</div>
+        <div className="status-pill"><span /> {CONVOCATION_NAME}</div>
       )}
     </div>}
   </header>

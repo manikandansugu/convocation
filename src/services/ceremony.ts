@@ -1,3 +1,4 @@
+import { CONVOCATION_DATE, CONVOCATION_NAME, CONVOCATION_YEAR } from '../config/ceremony'
 import type { ConvocationLoginResponse } from './auth'
 
 // The kit API sends campus-local DD-MM-YYYY HH:mm:ss values. Read the clock
@@ -15,16 +16,14 @@ export function formatCeremonyTime(value?: string | null) {
 export function getCeremonyDetails(login: ConvocationLoginResponse | null) {
   const raw = login?.studentInfo.LocationDetails
   const details = Array.isArray(raw) ? raw[0] : raw
-  // This is a calendar date from the API, not a timestamp. Display it directly
-  // so browser date parsing, locale and timezone cannot change its value.
-  const dateValue = details?.convocation_date?.trim().slice(0, 10)
-  const ceremonyDate = dateValue && /^\d{4}-\d{2}-\d{2}$/.test(dateValue) ? dateValue : '-'
+  const name = details?.convocation_name?.trim()
+    .replace(/\b(Convocation|Graduation Day)\s+20\d{2}\b/i, `$1 ${CONVOCATION_YEAR}`)
   const startTime = formatCeremonyTime(details?.convocation_start_at)
   const endTime = formatCeremonyTime(details?.convocation_end_at)
   return {
-    name: details?.convocation_name || '-',
-    date: ceremonyDate,
-    headerDate: [ceremonyDate, startTime].filter(Boolean).join(' · '),
+    name: name || CONVOCATION_NAME,
+    date: CONVOCATION_DATE,
+    headerDate: [CONVOCATION_DATE, startTime].filter(Boolean).join(' · '),
     time: [startTime, endTime].filter(Boolean).join(' – ') || '-',
     venue: details?.venue_name || '-',
     venueAddress: details?.venue_address || '',

@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { CONVOCATION_DATE } from '../config/ceremony'
 import { REGISTRATION_AMOUNT } from '../config/student'
-import type { StudentStatus } from '../services/auth'
 import type { PaymentReceipt } from '../types/registration'
 import type { AppDispatch, RootState } from './index'
 import { paymentRecorded } from './auth'
@@ -27,21 +26,21 @@ function paymentTime(completedAt?: string | null) {
   return Number.isFinite(Date.parse(timestamp)) ? timestamp : undefined
 }
 
-export function usePaymentReceipt(studentId?: number, completedPayment?: StudentStatus) {
+export function usePaymentReceipt(studentId: number | undefined, paid: boolean, paymentCompletedAt?: string) {
   const dispatch = useDispatch<AppDispatch>()
   const sessionPayment = useSelector((state: RootState) => state.auth.sessionPayment)
   const key = studentId ? `convocation-test-payment-${CONVOCATION_DATE}-${studentId}` : null
   const receipt = useMemo(() => {
-    if (!key) return null
-    // Only a checkout completed during this login can unlock access without status 24.
-    if (!completedPayment) return sessionPayment ?? null
+    if (!key || !paid) return null
+    if (sessionPayment) return sessionPayment
+    // Local storage can supplement a confirmed receipt, never prove payment.
     const saved = readReceipt(key)
     return {
       amount: saved?.amount ?? REGISTRATION_AMOUNT,
-      paidAt: paymentTime(completedPayment.completedAt) ?? saved?.paidAt,
+      paidAt: paymentTime(paymentCompletedAt) ?? saved?.paidAt,
       paymentId: saved?.paymentId,
     }
-  }, [key, sessionPayment, completedPayment])
+  }, [key, sessionPayment, paid, paymentCompletedAt])
 
   const recordPayment = (paymentId: string) => {
     if (!studentId || !key || receipt || !paymentId.trim()) return

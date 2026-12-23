@@ -58,7 +58,7 @@ interface GuestFormProps {
 
 type GuestAdditionPageProps = { maxGuests?: number; paidAmount?: number } & (
   | GuestFormProps
-  | { savedGuests: SavedGuest[]; onBack: () => void; onViewPass: () => void }
+  | { savedGuests: SavedGuest[]; passIssued: boolean; onBack: () => void; onViewPass: () => void }
 )
 
 export function GuestAdditionPage(props: GuestAdditionPageProps) {
@@ -76,7 +76,7 @@ export function GuestAdditionPage(props: GuestAdditionPageProps) {
       </div>
 
       {'onViewPass' in props
-        ? <SavedGuestDetails guests={props.savedGuests} onBack={props.onBack} onViewPass={props.onViewPass} />
+        ? <SavedGuestDetails guests={props.savedGuests} passIssued={props.passIssued} onBack={props.onBack} onViewPass={props.onViewPass} />
         : <GuestForm {...props} />}
     </div>
   )

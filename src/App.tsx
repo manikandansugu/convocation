@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Header, type HeaderProps } from './components/layout/Header'
 import { Sidebar } from './components/layout/Sidebar'
+import { CONVOCATION_NAME, CONVOCATION_YEAR } from './config/ceremony'
 import { getBackendNavigation, pageRoutes, type PageId } from './config/navigation'
 import { ConvocationPassPage } from './pages/ConvocationPassPage'
 import { GuestAdditionPage } from './pages/GuestAdditionPage'
@@ -19,12 +20,12 @@ import { StudentInformationPage } from './pages/StudentInformationPage'
 import { KitDetailsPage } from './pages/KitDetailsPage'
 import { PhotoGalleryPage } from './pages/PhotoGalleryPage'
 import { LoginPage, type StaffTab } from './pages/LoginPage'
-import { CONVOCATION_STATUS_ID, getLoginGuestCount, getStudentStatus, LOGIN_RESPONSE_KEY } from './services/auth'
+import { getLoginGuestCount, LOGIN_RESPONSE_KEY } from './services/auth'
 // import { IDVS_CALLBACK_URL } from './services/verification'
 import { useDispatch, useSelector } from 'react-redux'
-import { persistor, type AppDispatch, type RootState } from './store'
+import { persistor, store, type AppDispatch, type RootState } from './store'
 import { usePaymentReceipt } from './store/usePaymentReceipt'
-import { loadStudentGuests, loadStudentPass, loggedOut, photoCaptured, selectStudent, staffLoggedIn, studentLoggedIn, verificationReset } from './store/auth'
+import { guestRegistered, loadStudentGuests, loadStudentPass, loggedOut, photoCaptured, selectRegistrationStatus, selectStudent, staffLoggedIn, studentLoggedIn, verificationReset } from './store/auth'
 import { StaffPortalPage } from './pages/StaffPortalPage'
 import type { Guest } from './types/registration'
 import type { ConvocationNotification } from './types/notifications'
@@ -80,15 +81,19 @@ function App() {
   const userRole = auth.role || 'student'
   const studentInfo = useSelector(selectStudent)
   const studentId = auth.loginResponse?.studentInfo.profileDetails.studentId
-  const verifiedAtLogin = Boolean(getStudentStatus(auth.loginResponse, CONVOCATION_STATUS_ID.faceVerified))
-  const faceVerified = verifiedAtLogin ||
-    (auth.verification.status === 'success' && auth.verification.studentId === studentId)
-  const completedPayment = getStudentStatus(auth.loginResponse, CONVOCATION_STATUS_ID.paymentCompleted)
-  const { receipt, recordPayment } = usePaymentReceipt(studentId, completedPayment)
+  const { faceVerified, paid, paymentCompletedAt, guestAdded, studentPassGenerated } = useSelector(selectRegistrationStatus)
+  const { receipt, recordPayment } = usePaymentReceipt(studentId, paid, paymentCompletedAt)
+  const loginGuestCount = getLoginGuestCount(auth.loginResponse)
+  const guestEnabled = guestAdded || (loginGuestCount !== null
+    ? loginGuestCount > 0
+    : window.localStorage.getItem('convocation-guest-enabled') !== 'false')
   const registrationLock = (page: PageId) => {
     if (page !== 'Payment' && page !== 'Guest Addition' && page !== 'Convocation Pass') return
     if (!faceVerified) return { redirect: 'Face Verification Consent', reason: 'Complete face verification' } as const
     if (page !== 'Payment' && !receipt) return { redirect: 'Payment', reason: 'Complete payment' } as const
+    if (page === 'Convocation Pass' && guestEnabled && !studentPassGenerated && !auth.pass) {
+      return { redirect: 'Guest Addition', reason: 'Generate your pass' } as const
+    }
   }
   const currentFaculty = auth.faculty
   const currentStaff = auth.staff
@@ -106,23 +111,19 @@ function App() {
   }, [location.pathname])
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [signedOut, setSignedOut] = useState(false)
   const [guests, setGuests] = useState<Guest[]>([])
-  const loginGuestCount = getLoginGuestCount(auth.loginResponse)
-  const guestEnabled = loginGuestCount !== null
-    ? loginGuestCount > 0
-    : window.localStorage.getItem('convocation-guest-enabled') !== 'false'
   const registrationStepCount = guestEnabled ? 5 : 4
   const maxGuestsAllowed = loginGuestCount && loginGuestCount > 0 ? loginGuestCount : 1
   const savedGuests = auth.guestLookup?.guests
-  const hasGuest = Boolean(savedGuests?.length)
-  const guestLabel = hasGuest ? 'Guest' : 'Guest Addition'
-  const canAccessGuests = guestEnabled && !registrationLock('Guest Addition')
-  const guestCheckRequired = canAccessGuests && !savedGuests
+  const guestLabel = guestAdded ? 'Guest' : 'Guest Addition'
+  const shouldLoadGuest = guestAdded && !registrationLock('Guest Addition')
+  const guestLoading = shouldLoadGuest && !savedGuests && !auth.guestLookup?.failed
   const onGuestPage = activePage === 'Guest Addition'
   useEffect(() => {
-    if (auth.role !== 'student' || !studentId || !canAccessGuests) return
+    if (auth.role !== 'student' || !studentId || !shouldLoadGuest) return
     void dispatch(loadStudentGuests(onGuestPage ? 'refresh' : 'initial'))
-  }, [dispatch, auth.role, studentId, canAccessGuests, onGuestPage])
+  }, [dispatch, auth.role, studentId, shouldLoadGuest, onGuestPage])
 
   const retryGuestCheck = () => { void dispatch(loadStudentGuests('refresh')) }
   const queryStudentId = studentId
@@ -352,16 +353,13 @@ function App() {
       )
     }
     if (activePage === 'Payment') {
-      const nextPage = guestEnabled && !hasGuest ? 'Guest Addition' : 'Convocation Pass'
+      const nextPage = guestEnabled && !studentPassGenerated ? 'Guest Addition' : 'Convocation Pass'
       const continueAfterPayment = () => navigateTo(nextPage)
       return <PaymentPage
         student={studentInfo}
         receipt={receipt}
-        continueLabel={guestCheckRequired
-          ? auth.guestLookup?.failed ? 'Retry guest lookup' : 'Checking guest details…'
-          : hasGuest || (!guestEnabled && auth.passIssuedThisSession) ? 'View Passes' : `Continue to ${nextPage}`}
-        checkingGuests={guestCheckRequired && !auth.guestLookup?.failed}
-        onContinue={guestCheckRequired ? retryGuestCheck : continueAfterPayment}
+        continueLabel={studentPassGenerated ? 'View Passes' : guestEnabled ? `Continue to ${guestLabel}` : 'Generate Student Pass'}
+        onContinue={continueAfterPayment}
         onBack={() => navigateTo('Student Information')}
         onSuccess={(paymentId) => {
           recordPayment(paymentId)
@@ -369,31 +367,36 @@ function App() {
         }}
       />
     }
-    if (guestCheckRequired && (onGuestPage || (activePage === 'Convocation Pass' && !auth.pass))) {
-      return <div className="page guest-addition-page">
-        {auth.guestLookup?.failed ? (
-          <div className="panel empty-guest-state" role="alert">
-            <strong>Unable to check your guest details.</strong>
-            <button type="button" className="secondary-button" onClick={retryGuestCheck}>Retry</button>
-          </div>
-        ) : <p role="status">Checking guest details…</p>}
-      </div>
+    if (guestLoading && (onGuestPage || (activePage === 'Convocation Pass' && !auth.pass))) {
+      return <div className="page guest-addition-page" role="status">Checking guest details…</div>
     }
-    if (onGuestPage) {
-      if (savedGuests?.length) return <GuestAdditionPage
+    if (onGuestPage && guestAdded) {
+      if (!savedGuests?.length) return <div className="page guest-addition-page">
+        <div className="panel empty-guest-state" role="alert">
+          <strong>Your guest is registered, but their details are unavailable.</strong>
+          <button type="button" className="secondary-button" onClick={retryGuestCheck}>Retry</button>
+        </div>
+      </div>
+      return <GuestAdditionPage
         key={studentId}
         savedGuests={savedGuests}
+        passIssued={studentPassGenerated}
         paidAmount={receipt?.amount}
         maxGuests={maxGuestsAllowed}
         onBack={() => navigateTo('Payment')}
-        onViewPass={() => navigateTo('Convocation Pass')}
+        onViewPass={() => {
+          void dispatch(loadStudentPass())
+          navigateTo('Convocation Pass')
+        }}
       />
+    }
+    if (onGuestPage) {
       if (auth.pass && !auth.pass.failed && !auth.pass.record) return <div className="page" role="status">Preparing your pass…</div>
       return <GuestAdditionPage
         key={`${studentId}-${maxGuestsAllowed}`}
         paidAmount={receipt?.amount}
         maxGuests={maxGuestsAllowed}
-        passIssued={auth.passIssuedThisSession}
+        passIssued={studentPassGenerated}
         onBack={() => navigateTo('Payment')}
         onSaveGuest={async (guest, index, files) => {
           if (!queryToken || !studentId) throw new Error('Please sign in again to save guest details.')
@@ -405,9 +408,10 @@ function App() {
           return saveConvocationGuest(queryToken, studentId, guest, files, index + 1)
         }}
         onContinue={(updatedGuests) => {
+          if (!studentId || store.getState().auth.loginResponse?.token !== queryToken) return
+          if (updatedGuests.length) dispatch(guestRegistered(studentId))
           setGuests(updatedGuests)
           void dispatch(loadStudentPass(updatedGuests.length ? 'guestAdded' : undefined))
-          if (updatedGuests.length) void dispatch(loadStudentGuests('afterSave'))
           navigateTo('Convocation Pass')
         }}
       />
@@ -425,12 +429,12 @@ function App() {
   }
 
   const logout = () => {
+    setSignedOut(true)
     setGuests([])
     window.sessionStorage.removeItem(SESSION_KEY)
     window.sessionStorage.removeItem(LOGIN_RESPONSE_KEY)
     dispatch(loggedOut())
     void persistor.flush()
-    navigate('/login', { replace: true })
     setStaffInitialTab('instructions')
     setSidebarOpen(false)
     setSidebarCollapsed(false)
@@ -452,7 +456,7 @@ function App() {
         return {
           title: 'Venue',
           subtitle: 'Find registration, breakfast, the guest area, the auditorium and parking on Google Maps.',
-          eyebrow: 'CONVOCATION 2026',
+          eyebrow: CONVOCATION_NAME,
           icon: 'location',
           hideStatus: true,
         }
@@ -460,7 +464,7 @@ function App() {
         return {
           title: 'Notifications',
           subtitle: 'Announcements, alerts and reminders specifically shared for your convocation journey.',
-          eyebrow: 'CONVOCATION 2026',
+          eyebrow: CONVOCATION_NAME,
           icon: 'bell',
           status: { label: `${unreadNotificationCount} unread`, icon: 'bell', tone: 'info' },
         }
@@ -468,7 +472,7 @@ function App() {
         return {
           title: 'Support History',
           subtitle: 'Track your submitted queries and responses from the convocation support team.',
-          eyebrow: 'CONVOCATION 2026',
+          eyebrow: CONVOCATION_NAME,
           icon: 'help',
           action: {
             label: queryFormOpen ? 'Cancel' : 'New Query',
@@ -481,14 +485,14 @@ function App() {
         return {
           title: 'Seating',
           subtitle: 'Dr. T. P. Ganesan Auditorium Seating Layout (2,852 Seats · 52 Rows)',
-          eyebrow: 'DR. T. P. GANESAN AUDITORIUM · CONVOCATION 2026',
+          eyebrow: `DR. T. P. GANESAN AUDITORIUM · ${CONVOCATION_NAME}`,
           icon: 'grid',
         }
       case 'Map':
         return {
           title: 'Campus & Venue Map',
           subtitle: 'Find the auditorium, documented campus access and parking locations on Google Maps.',
-          eyebrow: 'SRM CAMPUS · CONVOCATION 2026',
+          eyebrow: `SRM CAMPUS · ${CONVOCATION_NAME}`,
           icon: 'map',
           status: { label: 'Event Day Guide', icon: 'location', tone: 'info' },
         }
@@ -496,7 +500,7 @@ function App() {
         return {
           title: 'Student Information',
           subtitle: 'Review the prefilled details provided by your college.',
-          eyebrow: 'CAMPUS TRUST · CONVOCATION 2026',
+          eyebrow: `CAMPUS TRUST · ${CONVOCATION_NAME}`,
           icon: 'user',
           status: { label: `Step 1 of ${registrationStepCount}`, tone: 'neutral' },
         }
@@ -512,14 +516,14 @@ function App() {
         return {
           title: 'Graduation Kit Status',
           subtitle: 'View your attendance and issued graduation-kit items.',
-          eyebrow: 'GRADUATION DAY 2026',
+          eyebrow: `GRADUATION DAY ${CONVOCATION_YEAR}`,
           icon: 'tag',
           hideStatus: true,
         }
       case 'Photo Gallery':
         return {
           title: 'Photo Gallery',
-          subtitle: 'View and download official group photographs from Convocation 2026.',
+          subtitle: `View and download official group photographs from ${CONVOCATION_NAME}.`,
           eyebrow: 'CONVOCATION MEMORIES',
           icon: 'camera',
           status: { label: '3 photos available', icon: 'download', tone: 'info' },
@@ -549,7 +553,7 @@ function App() {
         if (receipt) return {
           title: 'Payment Receipt',
           subtitle: 'Your graduation regalia payment details.',
-          eyebrow: 'CONVOCATION 2026',
+          eyebrow: CONVOCATION_NAME,
           icon: 'file',
           hideStatus: true,
         }
@@ -572,9 +576,9 @@ function App() {
         return {
           title: 'Graduation Day Passes',
           subtitle: 'View and download your graduation day passes.',
-          eyebrow: 'REGISTRATION COMPLETE',
+          eyebrow: studentPassGenerated ? 'REGISTRATION COMPLETE' : 'CONVOCATION REGISTRATION',
           icon: 'ticket',
-          status: { label: guestEnabled ? 'Step 5 of 5' : 'Step 4 of 4', icon: 'check', tone: 'success' },
+          status: { label: guestEnabled ? 'Step 5 of 5' : 'Step 4 of 4', icon: studentPassGenerated ? 'check' : 'ticket', tone: studentPassGenerated ? 'success' : 'neutral' },
         }
     }
   })()
@@ -583,8 +587,9 @@ function App() {
   // Preserve links shared before clean URL routing was introduced.
   if (location.hash.startsWith('#/face-verification-result')) return <Navigate to={location.hash.slice(1)} replace />
   const publicResultRoute = location.pathname === pageRoutes['Face Verification Result']
-  if (!isAuthenticated && !publicResultRoute && location.pathname !== '/login') {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (!isAuthenticated && (!publicResultRoute || signedOut) && location.pathname !== '/login') {
+    // An explicit sign-out must not carry the previous student's page into a new login.
+    return <Navigate to="/login" replace state={signedOut ? null : { from: location.pathname }} />
   }
   if (location.pathname === '/login') {
     if (isAuthenticated) {
@@ -597,6 +602,7 @@ function App() {
     return (
       <LoginPage
         onLogin={(role, payload) => {
+          setSignedOut(false)
           if (role === 'student') {
             if (!payload?.loginResponse) return
             dispatch(studentLoggedIn(payload.loginResponse))
@@ -628,13 +634,14 @@ function App() {
   if (faceVerified && (activePage === 'ID Verification' || activePage === 'Face Verification Consent')) {
     return <Navigate to={routeFor('Student Information')} replace />
   }
-  if (verifiedAtLogin && activePage === 'Face Verification Result') return <Navigate to={routeFor('Payment')} replace />
+  if (faceVerified && activePage === 'Face Verification Result') {
+    // Keep the successful callback visible without starting another verification.
+    const currentResult = auth.verification.status === 'success' && auth.verification.studentId === studentId
+      && auth.verification.params.code === new URLSearchParams(location.search).get('code')
+    if (!currentResult) return <Navigate to={routeFor('Payment')} replace />
+  }
   const lock = registrationLock(activePage)
   if (lock) return <Navigate to={routeFor(lock.redirect)} replace />
-  // Opening the pass menu must not generate a pass before the guest step.
-  if (guestEnabled && savedGuests?.length === 0 && !auth.passIssuedThisSession && !auth.pass && activePage === 'Convocation Pass') {
-    return <Navigate to={routeFor('Guest Addition')} replace />
-  }
   if (!guestEnabled && activePage === 'Guest Addition') return <Navigate to={routeFor('Convocation Pass')} replace />
 
   return (

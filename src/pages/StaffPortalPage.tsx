@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import JSZip from 'jszip'
 import { Icon } from '../components/ui/Icon'
+import { CONVOCATION_DATE, CONVOCATION_NAME } from '../config/ceremony'
 import { DEFAULT_STAFF, INITIAL_ROSTER, type StaffMember, type StudentRosterRecord } from '../config/staff'
 import { DEFAULT_FACULTY } from '../config/faculty'
 import { FACULTY_STAFF_ALLOCATIONS } from '../config/seating'
@@ -143,7 +144,7 @@ async function exportDegreeDistributionWorkbook(faculty: FacultyMember, students
   const link = document.createElement('a')
   const department = faculty.department.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase()
   link.href = url
-  link.download = `${department}-degree-distribution-29-nov-2026.xlsx`
+  link.download = `${department}-degree-distribution-${CONVOCATION_DATE}.xlsx`
   document.body.appendChild(link)
   link.click()
   link.remove()
@@ -602,7 +603,7 @@ export function StaffPortalPage({
           </button>
           <div className="topbar-title">{TAB_TITLES[activeTab]}</div>
           <div className="topbar-actions">
-            <div className="status-pill"><span /> Convocation 2026</div>
+            <div className="status-pill"><span /> {CONVOCATION_NAME}</div>
             <button
               type="button"
               className="staff-topbar-signout-btn"

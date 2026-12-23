@@ -1,4 +1,5 @@
 import { Icon } from '../components/ui/Icon'
+import { CONVOCATION_NAME, CONVOCATION_YEAR } from '../config/ceremony'
 import groupPortrait from '../assets/convocation-group-portrait.jpg'
 import campusCelebration from '../assets/convocation-campus-celebration.jpg'
 import facultyGroup from '../assets/convocation-faculty-group.jpg'
@@ -6,19 +7,19 @@ import facultyGroup from '../assets/convocation-faculty-group.jpg'
 const CONVOCATION_PHOTOS = [
   {
     src: groupPortrait,
-    filename: 'convocation-2026-graduate-group.jpg',
+    filename: `convocation-${CONVOCATION_YEAR}-graduate-group.jpg`,
     title: 'Graduating Class Group Portrait',
     description: 'Official group photograph of the graduating class on the convocation stage.',
   },
   {
     src: campusCelebration,
-    filename: 'convocation-2026-campus-celebration.jpg',
+    filename: `convocation-${CONVOCATION_YEAR}-campus-celebration.jpg`,
     title: 'Campus Celebration',
     description: 'Graduates celebrating together after completing the ceremony.',
   },
   {
     src: facultyGroup,
-    filename: 'convocation-2026-faculty-and-graduates.jpg',
+    filename: `convocation-${CONVOCATION_YEAR}-faculty-and-graduates.jpg`,
     title: 'Graduates with Faculty',
     description: 'Official photograph of graduates with faculty and ceremony representatives.',
   },
@@ -30,7 +31,7 @@ export function PhotoGalleryPage() {
       <section className="panel photo-gallery-panel">
         <div className="photo-gallery-heading">
           <div>
-            <p className="eyebrow">CONVOCATION 2026 MEMORIES</p>
+            <p className="eyebrow">{CONVOCATION_NAME.toUpperCase()} MEMORIES</p>
             <h2>Convocation Group Photos</h2>
             <p>View and download official photographs from the Graduation Day ceremony.</p>
           </div>

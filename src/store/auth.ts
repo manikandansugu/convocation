@@ -4,9 +4,9 @@ import { DEFAULT_FACULTY } from '../config/faculty'
 import { STUDENT } from '../config/student'
 import type { FacultyMember } from '../types/faculty'
 import type { PaymentReceipt } from '../types/registration'
-import { LOGIN_RESPONSE_KEY, mapLoginStudent, type ConvocationLoginResponse } from '../services/auth'
+import { getStudentStatus, LOGIN_RESPONSE_KEY, mapLoginStudent, withStudentStatus, type ConvocationLoginResponse } from '../services/auth'
 import { getConvocationGuests, type SavedGuest } from '../services/guests'
-import { loadConvocationStudentPass, type ConvocationStudentPassRecord } from '../services/student'
+import { loadConvocationStudentPass, type ConvocationGuestDetail, type ConvocationStudentPassRecord } from '../services/student'
 import { exchangeCallback, initialVerification, type VerificationState } from './verification'
 
 interface AuthState {
@@ -18,6 +18,7 @@ interface AuthState {
   verification: VerificationState
   sessionPayment?: Required<PaymentReceipt>
   guestLookup?: { requestId: string; guests?: SavedGuest[]; failed?: boolean }
+  guestAddedThisSession?: boolean
   passIssuedThisSession: boolean
   pass?: { requestId: string; record?: ConvocationStudentPassRecord; failed?: boolean }
 }
@@ -29,31 +30,51 @@ const emptyState: AuthState = {
   passIssuedThisSession: false,
 }
 
-// Migrate a login made before Redux Persist was introduced, without changing its response.
+// Migrate a login made before Redux Persist was introduced.
 function initialState(): AuthState {
   try {
     const response = JSON.parse(sessionStorage.getItem(LOGIN_RESPONSE_KEY) || 'null') as ConvocationLoginResponse | null
     if (response?.token && response.studentInfo?.success && response.studentInfo.profileDetails) {
-      return { ...emptyState, role: 'student', loginResponse: response }
+      return { ...emptyState, role: 'student', loginResponse: withStudentStatus(response) }
     }
   } catch { /* Invalid legacy sessions require a fresh login. */ }
   return emptyState
 }
 
+export const selectRegistrationStatus = createSelector(
+  [(state: { auth: AuthState }) => state.auth.loginResponse],
+  getStudentStatus,
+)
+
+function markGuestAdded(state: AuthState) {
+  if (!state.loginResponse) return
+  state.guestAddedThisSession = true
+  state.loginResponse = withStudentStatus(state.loginResponse, { guestStatus: 'Added' })
+}
+
+function hasGuestPass(guest: ConvocationGuestDetail) {
+  return Boolean(guest.guest_convoc_reg_no?.trim() || guest.qr_link?.trim())
+}
+
 export const loadStudentGuests = createAsyncThunk<SavedGuest[], 'initial' | 'refresh' | 'beforeSave' | 'afterSave', { state: { auth: AuthState } }>(
   'auth/loadStudentGuests',
-  async (reason, { getState, signal, requestId }) => {
+  async (_, { getState, signal, requestId }) => {
     const login = getState().auth.loginResponse
     if (!login?.token) throw new Error('Please sign in to view guest details.')
     const guests = await getConvocationGuests(login.token, login.studentInfo.profileDetails.studentId, signal)
     if (getState().auth.guestLookup?.requestId !== requestId) throw new Error('Guest lookup was superseded.')
-    if (reason === 'afterSave' && !guests.length) throw new Error('The saved guest is not available yet.')
+    if (!guests.length && selectRegistrationStatus(getState()).guestAdded) {
+      throw new Error('The saved guest is not available yet.')
+    }
     return guests
   },
   {
     condition: (reason, { getState }) => {
       const { role, guestLookup } = getState().auth
-      if (role !== 'student' || (reason === 'initial' && guestLookup)) return false
+      const { faceVerified, paid, guestAdded } = selectRegistrationStatus(getState())
+      if (role !== 'student' || !faceVerified || !paid || (reason === 'initial' && guestLookup)) return false
+      if (reason === 'beforeSave' && guestAdded) return false
+      if ((reason === 'initial' || reason === 'refresh') && !guestAdded) return false
       return !guestLookup || Boolean(guestLookup.guests || guestLookup.failed)
     },
   },
@@ -61,18 +82,30 @@ export const loadStudentGuests = createAsyncThunk<SavedGuest[], 'initial' | 'ref
 
 export const loadStudentPass = createAsyncThunk<ConvocationStudentPassRecord, 'guestAdded' | void, { state: { auth: AuthState } }>(
   'auth/loadStudentPass',
-  async (reason, { getState, signal }) => {
-    const { loginResponse: login, guestLookup, passIssuedThisSession } = getState().auth
+  async (reason, { dispatch, getState, requestId, signal }) => {
+    // Refresh once after saving so the guest page and the pass use the same records.
+    if (reason === 'guestAdded') await dispatch(loadStudentGuests('afterSave'))
+    const { loginResponse: login, guestLookup, guestAddedThisSession, passIssuedThisSession, pass } = getState().auth
+    if (pass?.requestId !== requestId) throw new Error('Pass request was superseded.')
     if (!login?.token) throw new Error('Please sign in to view your pass.')
-    const guests = reason === 'guestAdded' ? undefined : guestLookup?.guests
-    const viewExisting = passIssuedThisSession || Boolean(guests?.length)
-    return loadConvocationStudentPass(login.token, login.studentInfo.profileDetails.studentId, viewExisting, signal, guests)
+    const { studentPassGenerated, guestAdded, guestPassGenerated } = selectRegistrationStatus(getState())
+    const record = await loadConvocationStudentPass(login.token, login.studentInfo.profileDetails.studentId, studentPassGenerated, signal, guestLookup?.guests)
+    if (!guestAdded) return { ...record, guest_count: 0, student_guest_details: [] }
+    if (guestPassGenerated) return record
+    // After a new save or generation, only show guest passes with actual issuance data.
+    const newIssuance = !studentPassGenerated || passIssuedThisSession || guestAddedThisSession
+    return {
+      ...record,
+      student_guest_details: newIssuance ? record.student_guest_details?.filter(hasGuestPass) : [],
+    }
   },
   {
     // Share a pending request and reuse the issued pass on repeat visits.
     condition: (reason, { getState }) => {
       const { pass, role } = getState().auth
-      return role === 'student' && (!pass || pass.failed === true || (reason === 'guestAdded' && Boolean(pass.record)))
+      const { faceVerified, paid } = selectRegistrationStatus(getState())
+      return role === 'student' && faceVerified && paid &&
+        (!pass || pass.failed === true || (reason === 'guestAdded' && Boolean(pass.record)))
     },
   },
 )
@@ -81,7 +114,7 @@ const authSlice = createSlice({
   name: 'auth', initialState,
   reducers: {
     studentLoggedIn: (_state, action: PayloadAction<ConvocationLoginResponse>) => ({
-      ...emptyState, role: 'student' as const, loginResponse: action.payload,
+      ...emptyState, role: 'student' as const, loginResponse: withStudentStatus(action.payload),
     }),
     staffLoggedIn: (_state, action: PayloadAction<{ staff?: StaffMember; faculty?: FacultyMember }>) => ({
       ...emptyState, role: 'staff' as const,
@@ -90,9 +123,13 @@ const authSlice = createSlice({
     }),
     photoCaptured: (state, action: PayloadAction<string>) => { state.capturedPhotoUrl = action.payload },
     paymentRecorded: (state, action: PayloadAction<{ studentId: number; receipt: Required<PaymentReceipt> }>) => {
-      if (state.loginResponse?.studentInfo.profileDetails.studentId === action.payload.studentId) {
+      if (state.loginResponse?.studentInfo.profileDetails.studentId === action.payload.studentId && action.payload.receipt.paymentId.trim()) {
         state.sessionPayment = action.payload.receipt
+        state.loginResponse = withStudentStatus(state.loginResponse, { paymentStatus: 'Paid' })
       }
+    },
+    guestRegistered: (state, action: PayloadAction<number>) => {
+      if (state.loginResponse?.studentInfo.profileDetails.studentId === action.payload) markGuestAdded(state)
     },
     verificationReset: (state) => { state.verification = initialVerification },
     loggedOut: () => emptyState,
@@ -107,6 +144,13 @@ const authSlice = createSlice({
     }).addCase(loadStudentGuests.fulfilled, (state, action) => {
       if (state.guestLookup?.requestId !== action.meta.requestId) return
       state.guestLookup.guests = action.payload
+      // A concurrent registration discovered at submission also prevents another save.
+      if (action.meta.arg === 'beforeSave' && action.payload.length) markGuestAdded(state)
+      // A retry can recover guest details after a student-only pass was cached.
+      if (action.payload.length && state.pass?.record && !state.pass.record.student_guest_details?.length &&
+        (getStudentStatus(state.loginResponse).guestPassGenerated || state.guestAddedThisSession)) {
+        state.pass = undefined
+      }
     }).addCase(loadStudentGuests.rejected, (state, action) => {
       if (state.guestLookup?.requestId !== action.meta.requestId) return
       state.guestLookup.failed = true
@@ -116,7 +160,15 @@ const authSlice = createSlice({
     }).addCase(loadStudentPass.fulfilled, (state, action) => {
       if (state.pass?.requestId !== action.meta.requestId || !state.loginResponse) return
       state.pass.record = action.payload
-      state.passIssuedThisSession = true
+      const { studentPassGenerated, guestAdded, guestPassGenerated } = getStudentStatus(state.loginResponse)
+      const issuedGuestPass = guestAdded && !guestPassGenerated && action.payload.student_guest_details?.some(hasGuestPass)
+      if (!studentPassGenerated) state.passIssuedThisSession = true
+      if (!studentPassGenerated || issuedGuestPass) {
+        state.loginResponse = withStudentStatus(state.loginResponse, {
+          ...(!studentPassGenerated && { studentPassStatus: 'Generated' }),
+          ...(issuedGuestPass && { guestPassStatus: 'Generated' }),
+        })
+      }
     }).addCase(loadStudentPass.rejected, (state, action) => {
       if (state.pass?.requestId === action.meta.requestId) state.pass.failed = true
     })
@@ -129,6 +181,10 @@ const authSlice = createSlice({
       // Ignore responses for a previous account or verification attempt.
       if (state.verification.status !== 'pending' || state.verification.params.code !== action.meta.arg.code) return
       Object.assign(state.verification, action.payload)
+      if (action.payload.status === 'success' && state.loginResponse &&
+        state.verification.studentId === state.loginResponse.studentInfo.profileDetails.studentId) {
+        state.loginResponse = withStudentStatus(state.loginResponse, { faceVerificationStatus: 'Verified' })
+      }
     }).addCase(exchangeCallback.rejected, (state, action) => {
       if (state.verification.status !== 'pending' || state.verification.params.code !== action.meta.arg.code) return
       state.verification.status = 'failed'
@@ -137,7 +193,7 @@ const authSlice = createSlice({
   },
 })
 
-export const { studentLoggedIn, staffLoggedIn, photoCaptured, paymentRecorded, loggedOut, verificationReset } = authSlice.actions
+export const { studentLoggedIn, staffLoggedIn, photoCaptured, paymentRecorded, guestRegistered, loggedOut, verificationReset } = authSlice.actions
 export const authReducer = authSlice.reducer
 export const selectStudent = createSelector(
   [(state: { auth: AuthState }) => state.auth.loginResponse],

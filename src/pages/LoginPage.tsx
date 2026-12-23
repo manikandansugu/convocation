@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Icon } from '../components/ui/Icon'
+import { CONVOCATION_NAME, CONVOCATION_YEAR } from '../config/ceremony'
 import { loginStudent, type ConvocationLoginResponse } from '../services/auth'
 import { DEFAULT_STAFF, type StaffMember } from '../config/staff'
 import { FACULTY_LOGIN_CREDENTIALS, INITIAL_FACULTY_LIST } from '../config/faculty'
@@ -120,10 +121,10 @@ export function LoginPage({ onLogin }: LoginPageProps) {
 
         <div className="login-brand-copy">
           <p className="login-convocation-label">
-            <span /> Convocation 2026 · Official Portal
+            <span /> {CONVOCATION_NAME} · Official Portal
           </p>
           <h1>
-            {role === 'student' ? <>Your Gateway<br />to Graduation Day 2026!</> : <>Faculty & Staff<br />Operations Desk</>}
+            {role === 'student' ? <>Your Gateway<br />to Graduation Day {CONVOCATION_YEAR}!</> : <>Faculty & Staff<br />Operations Desk</>}
           </h1>
           {/* <p>
             {role === 'student'

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Icon } from '../components/ui/Icon'
+import { CONVOCATION_YEAR } from '../config/ceremony'
 import { VENUE_ADDRESS, VENUE_POINTS, type MapCategory } from '../config/map'
 
 const categories: { id: MapCategory; label: string }[] = [
@@ -33,7 +34,7 @@ export function MapPage() {
             }}>{category.label}</button>)}
         </div>
       </section>
-      <div className="real-map-notice"><Icon name="location" size={20} /><p>Parking pins are from SRM’s 2023 convocation guide; the campus entrance is documented in a 2024 travel guide. These do not confirm 2026 event access. Follow campus security and event signs for parking, drop-off and building entrances.</p></div>
+      <div className="real-map-notice"><Icon name="location" size={20} /><p>Parking pins are from SRM’s 2023 convocation guide. The campus entrance is documented in a 2024 travel guide. These do not confirm {CONVOCATION_YEAR} event access. Follow campus security and event signs for parking, drop-off and building entrances.</p></div>
       <section className="real-map-layout" aria-label="Campus map and location directory">
         <div className="panel real-map-panel">
           <header><div><span className="eyebrow">GOOGLE MAPS</span><h3>{selectedPoint.name}</h3></div>

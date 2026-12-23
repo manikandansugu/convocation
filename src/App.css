@@ -5036,11 +5036,10 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
   .notification-send-button { justify-content: center; }
 }
 
-/* Student query raising and email communication */
+/* Student support queries */
 .queries-page { padding-bottom: 70px; }
 .query-form-panel { padding: 24px; }
 .query-form-panel .panel-header h2 { margin: 2px 0 0; color: #172033; font: 700 19px var(--display); }
-.query-response-time { padding: 7px 9px; border-radius: 7px; color: #5b6677; background: #f3f6fa; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; }
 .query-form-grid { margin-top: 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
 .query-form-grid label { display: grid; gap: 7px; }
 .query-form-grid label > span { color: #344054; font-size: 14px; font-weight: 750; }
@@ -5053,9 +5052,7 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
 .query-attachment-input:focus-within { border-color: #1769e8; box-shadow: 0 0 0 3px rgba(23,105,232,.1); }
 .query-attachment-input input { width: 100%; height: auto; padding: 0; border: 0; border-radius: 0; font-size: 14px; }
 .query-attachment-input input::file-selector-button { margin-right: 10px; padding: 6px 10px; border: 0; border-radius: 6px; color: #1769e8; background: #edf4ff; cursor: pointer; font: 700 14px var(--font); }
-.query-form-footer { margin-top: 17px; padding-top: 17px; border-top: 1px solid #e5eaf0; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-.query-form-footer p { margin: 0; color: #718096; display: flex; align-items: center; gap: 7px; font-size: 14px; line-height: 1.45; }
-.query-form-footer p .icon { flex: 0 0 auto; color: #1769e8; }
+.query-form-footer { margin-top: 17px; padding-top: 17px; border-top: 1px solid #e5eaf0; display: flex; justify-content: flex-end; }
 .query-form-footer button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 8px; color: #fff; background: #1769e8; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; font-weight: 750; box-shadow: 0 7px 15px rgba(23,105,232,.2); }
 .query-form-footer button:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
 .query-submitted { margin-top: 14px; padding: 11px 13px; border: 1px solid #bde2ce; border-radius: 8px; color: #23704b; background: #effaf4; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
@@ -5096,13 +5093,25 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
 .query-detail-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 18px 20px; color: #536174; }
 .query-detail-notice[role="alert"] { color: #a63d3d; }
 .query-ticket-detail-panel { overflow: hidden; }
-.query-ticket-detail-header { padding: 20px; border-bottom: 1px solid #e5eaf0; display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
-.query-ticket-detail-header > div { display: grid; min-width: 0; max-width: 100%; gap: 7px; }
-.query-ticket-detail-meta { display: flex; align-items: center; gap: 8px; }
+.query-ticket-detail-header { padding: 20px; border-bottom: 1px solid #e5eaf0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+.query-ticket-detail-meta { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.query-ticket-detail-meta .query-ticket-category {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  max-width: 45%;
+  flex-shrink: 0;
+  padding: 5px 11px;
+  border: 1px solid #dcd4ff;
+  border-radius: 99px;
+  background: #f3f0ff;
+  color: #5b38b2;
+}
+.query-ticket-detail-meta .query-ticket-category .icon { flex-shrink: 0; }
 .query-ticket-detail-header h2 { margin: 0; color: #172033; font: 750 18px var(--display); }
 .query-ticket-detail-header p { margin: 0; color: #7b8797; font-size: 14px; }
 .query-ticket-detail-header .query-description { color: #555f6c; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
-.query-ticket-detail-header > span { color: #7b8797; font-size: 14px; font-weight: 700; white-space: nowrap; }
 .query-ticket-detail-header .query-attachment-name { width: fit-content; border: 0; padding: 2px 0; background: none; color: #1769e8; display: inline-flex; align-items: center; gap: 5px; font-size: 14px; }
 .query-ticket-page :is(.query-attachment-name, .query-message-attachment) { max-width: 100%; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .query-ticket-page :is(.query-attachment-name, .query-message-attachment):enabled:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -5181,7 +5190,9 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
   .query-form-grid .query-form-full { grid-column: auto; }
   .query-form-footer { align-items: stretch; flex-direction: column; }
   .query-form-footer button { justify-content: center; }
-  .query-ticket-detail-header { flex-direction: column; }
+  .query-ticket-detail-meta { flex-wrap: wrap; }
+  .query-ticket-detail-meta .query-ticket-category { max-width: 75%; }
+  .query-ticket-detail-meta h2 { order: 1; flex-basis: 100%; }
   .query-reply-toolbar { align-items: stretch; flex-direction: column; }
   .query-reply-attachment-button { max-width: 100%; }
   .query-message > div > div { align-items: flex-start; flex-direction: column; }

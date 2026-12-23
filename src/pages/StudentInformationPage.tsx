@@ -98,9 +98,9 @@ export function StudentInformationPage({
               ? <><Icon name="check" size={18}/> Face already verified</>
               : <>Continue to Live Photo Capture <Icon name="arrow" size={18}/></>}
           </button>
-          {faceVerified && (
+          {faceVerified && !paymentCompleted && (
             <button type="button" className="flow-primary" onClick={onViewPayment}>
-              {paymentCompleted ? 'View Payment Receipt' : 'Continue to Payment'} <Icon name="arrow" size={18}/>
+              Continue to Payment <Icon name="arrow" size={18}/>
             </button>
           )}
         </div>

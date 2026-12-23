@@ -78,11 +78,12 @@ function SavedGuestCard({ guest, token }: { guest: SavedGuest; token: string }) 
 
 interface SavedGuestDetailsProps {
   guests: SavedGuest[]
+  passIssued: boolean
   onBack: () => void
   onViewPass: () => void
 }
 
-export function SavedGuestDetails({ guests, onBack, onViewPass }: SavedGuestDetailsProps) {
+export function SavedGuestDetails({ guests, passIssued, onBack, onViewPass }: SavedGuestDetailsProps) {
   const token = useSelector((state: RootState) => state.auth.loginResponse?.token ?? '')
   return (
     <section className="panel guest-addition-card">
@@ -95,7 +96,9 @@ export function SavedGuestDetails({ guests, onBack, onViewPass }: SavedGuestDeta
       </div>
       <div className="screen-actions">
         <button type="button" className="secondary-button" onClick={onBack}>Back</button>
-        <button type="button" className="flow-primary" onClick={onViewPass}>View Convocation Pass <Icon name="arrow" size={18}/></button>
+        <button type="button" className="flow-primary" onClick={onViewPass}>
+          {passIssued ? 'View Passes' : 'Generate Passes'} <Icon name="arrow" size={18}/>
+        </button>
       </div>
     </section>
   )

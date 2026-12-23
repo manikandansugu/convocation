@@ -4,11 +4,11 @@ import { toPng } from 'html-to-image'
 import JSZip from 'jszip'
 import { QRCodeSVG } from 'qrcode.react'
 import { Icon } from '../components/ui/Icon'
-import { CONVOCATION_DATE } from '../config/ceremony'
+import { CONVOCATION_DATE, CONVOCATION_NAME } from '../config/ceremony'
 import { REGISTRATION_ID, STUDENT } from '../config/student'
 import { getGuestPhotoPreview, guestPassPhotoFallback, guestPassPhotoUrl, passPhotoUrl, type ConvocationGuestDetail, type ConvocationStudentPassRecord } from '../services/student'
 import type { AppDispatch, RootState } from '../store'
-import { loadStudentPass } from '../store/auth'
+import { loadStudentPass, selectRegistrationStatus } from '../store/auth'
 import type { Guest, Student } from '../types/registration'
 import studentPhoto from '../assets/aadhithya-raj.jpg'
 import convocationLogo from '../assets/srm-convocation-logo.png'
@@ -92,9 +92,9 @@ function PersonPass({ name, label, relationship, index, photoUrl, student, guest
       <article className="person-pass ceremonial-pass" id={elementId}>
         <div className="ceremonial-pass-inner">
           <header className="ceremonial-pass-heading">
-            <div className="ceremonial-emblem" aria-label="SRM Institute of Science and Technology Convocation 2026">
+            <div className="ceremonial-emblem" aria-label={`SRM Institute of Science and Technology ${CONVOCATION_NAME}`}>
               <span><img src={convocationLogo} alt="SRM Institute of Science and Technology" /></span>
-              <small>CONVOCATION 2026</small>
+              <small>{CONVOCATION_NAME.toUpperCase()}</small>
             </div>
             <h2>Graduation Day Pass</h2>
             <div className="entry-pass-title"><i /><strong>ENTRY PASS</strong><i /></div>
@@ -466,6 +466,7 @@ export function ConvocationPassPage({ guests, photoUrl, student = STUDENT, guest
   const [downloadStatus, setDownloadStatus] = useState<'idle' | 'working' | 'error'>('idle')
   const dispatch = useDispatch<AppDispatch>()
   const pass = useSelector((state: RootState) => state.auth.pass)
+  const { guestAdded, guestPassGenerated } = useSelector(selectRegistrationStatus)
   const passData = pass?.record
   const [guestPreviews, setGuestPreviews] = useState(() => new Map<string, string | undefined>())
   const token = useSelector((state: RootState) => state.auth.loginResponse?.token)
@@ -521,7 +522,7 @@ export function ConvocationPassPage({ guests, photoUrl, student = STUDENT, guest
     }
   })
   const photosLoading = guestPhotos.some((photo) => photo.photoLoading)
-  const guestEnabled = guestFeatureEnabled || guestDetails.length > 0
+  const guestEnabled = guestFeatureEnabled || guestAdded || guestDetails.length > 0
   const activeGuests: Guest[] = guestDetails.map((guest) => ({
     name: guest.guest_name || guest.name || 'Guest',
     relationship: guest.relationship || guest.relation || 'Registered Guest',
@@ -533,6 +534,7 @@ export function ConvocationPassPage({ guests, photoUrl, student = STUDENT, guest
   }))
 
   const activeGuestCount = passData.guest_count ?? activeGuests.length
+  const guestPassPending = guestAdded && !guestPassGenerated && !activeGuests.length
   const activeRegistrationNo = passData.stud_convoc_reg_no || undefined
 
   const filenameFor = (personName: string) =>
@@ -629,6 +631,48 @@ export function ConvocationPassPage({ guests, photoUrl, student = STUDENT, guest
     }
   }
 
+  const guestSection = (
+    <section className="pass-group guest-pass-group">
+      <div className="pass-group-heading">
+        <div><h2>Guest Pass</h2></div>
+      </div>
+      {activeGuests.length ? (
+        <div className="passes-row guest-pass-row">
+          {activeGuests.map((guest, index) => (
+            <PersonPass
+              key={guest.convocGuestId ?? index}
+              name={guest.name}
+              relationship={guest.relationship}
+              label={'GUEST ' + (index + 1)}
+              index={index + 1}
+              photoUrl={guest.photoPreview}
+              student={activeStudent}
+              guests={activeGuests}
+              registrationNo={activeRegistrationNo}
+              passData={passData}
+              guestData={guestDetails[index]}
+              guestPreview={guestPhotos[index]?.guestPreview}
+              photoLoading={guestPhotos[index]?.photoLoading}
+              guestAadhaarNumber={guest.aadhaarNumber}
+              linkedStudent={student}
+              guestEnabled={guestEnabled}
+              onDownload={downloadPass}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="no-guest-passes">
+          {guestPassPending ? 'Your guest is registered. The guest pass has not been generated yet.'
+            : guestPassGenerated ? 'Your guest pass details are currently unavailable.'
+              : 'No accompanying guest passes were requested.'}
+        </div>
+      )}
+    </section>
+  )
+  const downloadError = downloadStatus === 'error' && (
+    <p className="download-error">The download could not be prepared. Please try Print / Save as PDF.</p>
+  )
+
   return (
     <div className="page passes-page prototype-page">
       <div className="five-step-progress">
@@ -643,7 +687,7 @@ export function ConvocationPassPage({ guests, photoUrl, student = STUDENT, guest
       <div className="pass-success">
         <span><Icon name="check" size={24}/></span>
         <div>
-          <strong>Online Registration & Pass Generation Complete</strong>
+          <strong>{guestPassPending ? 'Your student pass is ready' : 'Online Registration & Pass Generation Complete'}</strong>
           <p>
             Attendance confirmed, live photo registered, and regalia fee paid.
             Present this pass on Graduation Day for face recognition check-in, Graduation Kit collection (Gown, Robe, Breakfast and Lunch tokens), and auditorium entry.
@@ -672,51 +716,18 @@ export function ConvocationPassPage({ guests, photoUrl, student = STUDENT, guest
         </div>
       </section>
 
-      {guestEnabled && <section className="pass-group guest-pass-group">
-        <div className="pass-group-heading">
-          <div><h2>Guest Pass</h2></div>
-        </div>
-        {activeGuests.length ? (
-          <div className="passes-row guest-pass-row">
-            {activeGuests.map((guest, index) => (
-              <PersonPass
-                key={guest.convocGuestId ?? index}
-                name={guest.name}
-                relationship={guest.relationship}
-                label={'GUEST ' + (index + 1)}
-                index={index + 1}
-                photoUrl={guest.photoPreview}
-                student={activeStudent}
-                guests={activeGuests}
-                registrationNo={activeRegistrationNo}
-                passData={passData}
-                guestData={guestDetails[index]}
-                guestPreview={guestPhotos[index]?.guestPreview}
-                photoLoading={guestPhotos[index]?.photoLoading}
-                guestAadhaarNumber={guest.aadhaarNumber}
-                linkedStudent={student}
-                guestEnabled={guestEnabled}
-                onDownload={downloadPass}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="no-guest-passes">No accompanying guest passes were requested.</div>
-        )}
-      </section>}
+      {guestEnabled && guestSection}
 
       <div className="pass-download-options">
         <button className="download-pass-button" onClick={downloadAllPasses} disabled={photosLoading || downloadStatus === 'working'}>
-          <Icon name="download" size={19}/> {photosLoading ? 'Loading guest photos…' : downloadStatus === 'working' ? 'Preparing Download…' : guestEnabled ? 'Download All Passes' : 'Download Student Pass'}
+          <Icon name="download" size={19}/> {photosLoading ? 'Loading guest photos…' : downloadStatus === 'working' ? 'Preparing Download…' : activeGuests.length ? 'Download All Passes' : 'Download Student Pass'}
         </button>
         <button className="print-pass-button" disabled={photosLoading} onClick={() => window.print()}>
           <Icon name="file" size={18}/> Print / Save as PDF
         </button>
       </div>
 
-      {downloadStatus === 'error' && (
-        <p className="download-error">The download could not be prepared. Please try Print / Save as PDF.</p>
-      )}
+      {downloadError}
       <p className="download-hint">
         {guestEnabled
           ? 'Each pass contains all 10 verified fields: Photo, Name, Register Number, Program, Accompanying Guest details, Graduation Date, Venue, Seat Number, Kit Counter, and QR code.'

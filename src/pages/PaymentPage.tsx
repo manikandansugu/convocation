@@ -8,13 +8,12 @@ interface PaymentPageProps {
   student: Student
   receipt: PaymentReceipt | null
   continueLabel: string
-  checkingGuests: boolean
   onContinue: () => void
   onBack: () => void
   onSuccess: (paymentId: string) => void
 }
 
-export function PaymentPage({ student, receipt, continueLabel, checkingGuests, onContinue, onBack, onSuccess }: PaymentPageProps) {
+export function PaymentPage({ student, receipt, continueLabel, onContinue, onBack, onSuccess }: PaymentPageProps) {
   const [method, setMethod] = useState<PaymentMethod>('upi')
   const [isProcessing, setIsProcessing] = useState(false)
   const [paymentError, setPaymentError] = useState('')
@@ -42,7 +41,7 @@ export function PaymentPage({ student, receipt, continueLabel, checkingGuests, o
             <div><dt>Razorpay payment ID</dt><dd>{receipt.paymentId || '–'}</dd></div>
           </dl>
           <footer>
-            <button type="button" className="flow-primary" onClick={onContinue} disabled={checkingGuests}>
+            <button type="button" className="flow-primary" onClick={onContinue}>
               {continueLabel} <Icon name="arrow" size={18} />
             </button>
           </footer>

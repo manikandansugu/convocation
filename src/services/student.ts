@@ -1,5 +1,4 @@
 import { API_BASE_URL } from './api'
-import { getConvocationGuests } from './guests'
 
 export function saveGuestConsent(token: string, studentId: string): void {
   console.log('Saving guest consent for studentId:', studentId)
@@ -119,7 +118,7 @@ interface StudentPassRow extends ConvocationStudentPassRecord {
 
 export async function loadConvocationStudentPass(
   token: string, studentId: number, alreadyGenerated: boolean, signal: AbortSignal,
-  savedGuests?: ConvocationGuestDetail[],
+  savedGuests: ConvocationGuestDetail[] = [],
 ): Promise<ConvocationStudentPassRecord> {
   // Viewing a saved pass must never call the generation endpoint.
   const url = new URL(alreadyGenerated ? '/api/convocationstudent' : '/api/generateconvocationstudentpass', API_BASE_URL)
@@ -145,19 +144,21 @@ export async function loadConvocationStudentPass(
   const record = rows.find((row) => Number(row?.student_id) === Number(studentId))
   const registration = record?.stud_convoc_reg_no?.trim() || record?.convoc_reg_no?.trim()
   if (!record || !registration) throw new Error('The server did not return a valid student pass.')
-  if (!alreadyGenerated) return { ...record, stud_convoc_reg_no: registration }
-
-  // The student lookup contains seating details, but photos are on the guest records.
-  const details = record.student_guest_details ?? []
-  const guests = savedGuests ?? await getConvocationGuests(token, studentId, signal).catch(() => [])
-  const studentGuests = guests.length ? guests.map((guest) => ({
-    ...details.find((item) => item.convoc_guest_id === guest.convoc_guest_id),
-    ...guest,
-  })) : details
+  const details = Array.isArray(record.student_guest_details) ? record.student_guest_details : []
+  // Newly issued pass numbers take precedence over the earlier guest lookup.
+  const studentGuests = savedGuests.length && (alreadyGenerated || !details.length) ? savedGuests.map((guest) => {
+    const issued = details.find((item) => item.convoc_guest_id === guest.convoc_guest_id)
+    return {
+      ...issued,
+      ...guest,
+      guest_convoc_reg_no: issued?.guest_convoc_reg_no || guest.guest_convoc_reg_no,
+      qr_link: issued?.qr_link || guest.qr_link,
+    }
+  }) : details
   return {
     ...record,
     stud_convoc_reg_no: registration,
-    guest_count: studentGuests.length,
+    guest_count: alreadyGenerated ? studentGuests.length : record.guest_count ?? studentGuests.length,
     student_guest_details: studentGuests,
   }
 }
