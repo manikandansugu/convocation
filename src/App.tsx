@@ -25,7 +25,7 @@ import { getLoginGuestCount, LOGIN_RESPONSE_KEY } from './services/auth'
 import { useDispatch, useSelector } from 'react-redux'
 import { persistor, store, type AppDispatch, type RootState } from './store'
 import { usePaymentReceipt } from './store/usePaymentReceipt'
-import { guestRegistered, loadStudentGuests, loadStudentPass, loggedOut, photoCaptured, selectRegistrationStatus, selectStudent, staffLoggedIn, studentLoggedIn, verificationReset } from './store/auth'
+import { guestRegistered, loadStudentGuests, loadStudentPass, loggedOut, photoCaptured, selectPassRequest, selectRegistrationStatus, selectStudent, staffLoggedIn, studentLoggedIn, verificationReset } from './store/auth'
 import { StaffPortalPage } from './pages/StaffPortalPage'
 import type { Guest } from './types/registration'
 import type { ConvocationNotification } from './types/notifications'
@@ -82,6 +82,7 @@ function App() {
   const studentInfo = useSelector(selectStudent)
   const studentId = auth.loginResponse?.studentInfo.profileDetails.studentId
   const { faceVerified, paid, paymentCompletedAt, guestAdded, studentPassGenerated } = useSelector(selectRegistrationStatus)
+  const passRequest = useSelector(selectPassRequest)
   const { receipt, recordPayment } = usePaymentReceipt(studentId, paid, paymentCompletedAt)
   const loginGuestCount = getLoginGuestCount(auth.loginResponse)
   const guestEnabled = guestAdded || (loginGuestCount !== null
@@ -91,8 +92,8 @@ function App() {
     if (page !== 'Payment' && page !== 'Guest Addition' && page !== 'Convocation Pass') return
     if (!faceVerified) return { redirect: 'Face Verification Consent', reason: 'Complete face verification' } as const
     if (page !== 'Payment' && !receipt) return { redirect: 'Payment', reason: 'Complete payment' } as const
-    if (page === 'Convocation Pass' && guestEnabled && !studentPassGenerated && !auth.pass) {
-      return { redirect: 'Guest Addition', reason: 'Generate your pass' } as const
+    if (page === 'Convocation Pass' && !studentPassGenerated) {
+      return { redirect: guestEnabled ? 'Guest Addition' : 'Payment', reason: 'Generate your pass' } as const
     }
   }
   const currentFaculty = auth.faculty
@@ -214,6 +215,19 @@ function App() {
     navigate(routeFor(!guestEnabled && page === 'Guest Addition' ? 'Convocation Pass' : page))
     setSidebarOpen(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const openConvocationPass = async (reason?: 'guestAdded') => {
+    const current = store.getState().auth
+    if (!queryToken || current.loginResponse?.token !== queryToken) return
+    if (!studentPassGenerated || reason === 'guestAdded' || current.pass?.error) {
+      const sourcePath = window.location.pathname
+      const result = await dispatch(loadStudentPass(reason))
+      // Stay on the originating form on failure. Ignore a late result after leaving it.
+      if (!loadStudentPass.fulfilled.match(result) || store.getState().auth.pass?.requestId !== result.meta.requestId
+        || window.location.pathname !== sourcePath) return
+    }
+    navigateTo('Convocation Pass')
   }
 
   const showVerificationResultPreview = (photoUrl: string) => {
@@ -353,11 +367,14 @@ function App() {
       )
     }
     if (activePage === 'Payment') {
-      const nextPage = guestEnabled && !studentPassGenerated ? 'Guest Addition' : 'Convocation Pass'
-      const continueAfterPayment = () => navigateTo(nextPage)
+      const continueAfterPayment = () => {
+        if (guestEnabled && !studentPassGenerated) navigateTo('Guest Addition')
+        else void openConvocationPass()
+      }
       return <PaymentPage
         student={studentInfo}
         receipt={receipt}
+        passRequest={!guestEnabled || studentPassGenerated ? passRequest : undefined}
         continueLabel={studentPassGenerated ? 'View Passes' : guestEnabled ? `Continue to ${guestLabel}` : 'Generate Student Pass'}
         onContinue={continueAfterPayment}
         onBack={() => navigateTo('Student Information')}
@@ -373,6 +390,7 @@ function App() {
     if (onGuestPage && guestAdded) {
       if (!savedGuests?.length) return <div className="page guest-addition-page">
         <div className="panel empty-guest-state" role="alert">
+          {auth.pass?.error && <strong>{auth.pass.error}</strong>}
           <strong>Your guest is registered, but their details are unavailable.</strong>
           <button type="button" className="secondary-button" onClick={retryGuestCheck}>Retry</button>
         </div>
@@ -384,14 +402,10 @@ function App() {
         paidAmount={receipt?.amount}
         maxGuests={maxGuestsAllowed}
         onBack={() => navigateTo('Payment')}
-        onViewPass={() => {
-          void dispatch(loadStudentPass())
-          navigateTo('Convocation Pass')
-        }}
+        onViewPass={() => void openConvocationPass()}
       />
     }
     if (onGuestPage) {
-      if (auth.pass && !auth.pass.failed && !auth.pass.record) return <div className="page" role="status">Preparing your pass…</div>
       return <GuestAdditionPage
         key={`${studentId}-${maxGuestsAllowed}`}
         paidAmount={receipt?.amount}
@@ -411,8 +425,7 @@ function App() {
           if (!studentId || store.getState().auth.loginResponse?.token !== queryToken) return
           if (updatedGuests.length) dispatch(guestRegistered(studentId))
           setGuests(updatedGuests)
-          void dispatch(loadStudentPass(updatedGuests.length ? 'guestAdded' : undefined))
-          navigateTo('Convocation Pass')
+          void openConvocationPass(updatedGuests.length ? 'guestAdded' : undefined)
         }}
       />
     }

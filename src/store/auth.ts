@@ -20,7 +20,7 @@ interface AuthState {
   guestLookup?: { requestId: string; guests?: SavedGuest[]; failed?: boolean }
   guestAddedThisSession?: boolean
   passIssuedThisSession: boolean
-  pass?: { requestId: string; record?: ConvocationStudentPassRecord; failed?: boolean }
+  pass?: { requestId: string; record?: ConvocationStudentPassRecord; error?: string }
 }
 
 const emptyState: AuthState = {
@@ -44,6 +44,14 @@ function initialState(): AuthState {
 export const selectRegistrationStatus = createSelector(
   [(state: { auth: AuthState }) => state.auth.loginResponse],
   getStudentStatus,
+)
+
+export const selectPassRequest = createSelector(
+  [(state: { auth: AuthState }) => state.auth.pass],
+  (pass) => ({
+    pending: Boolean(pass && !pass.record && !pass.error),
+    error: pass?.error,
+  }),
 )
 
 function markGuestAdded(state: AuthState) {
@@ -105,7 +113,7 @@ export const loadStudentPass = createAsyncThunk<ConvocationStudentPassRecord, 'g
       const { pass, role } = getState().auth
       const { faceVerified, paid } = selectRegistrationStatus(getState())
       return role === 'student' && faceVerified && paid &&
-        (!pass || pass.failed === true || (reason === 'guestAdded' && Boolean(pass.record)))
+        (!pass || Boolean(pass.error) || (reason === 'guestAdded' && Boolean(pass.record)))
     },
   },
 )
@@ -161,7 +169,10 @@ const authSlice = createSlice({
       if (state.pass?.requestId !== action.meta.requestId || !state.loginResponse) return
       state.pass.record = action.payload
       const { studentPassGenerated, guestAdded, guestPassGenerated } = getStudentStatus(state.loginResponse)
-      const issuedGuestPass = guestAdded && !guestPassGenerated && action.payload.student_guest_details?.some(hasGuestPass)
+      // Generation covers the registered guest even if QR details arrive later.
+      // Viewing an existing student pass still requires evidence of guest issuance.
+      const issuedGuestPass = guestAdded && !guestPassGenerated &&
+        (!studentPassGenerated || action.payload.student_guest_details?.some(hasGuestPass))
       if (!studentPassGenerated) state.passIssuedThisSession = true
       if (!studentPassGenerated || issuedGuestPass) {
         state.loginResponse = withStudentStatus(state.loginResponse, {
@@ -170,7 +181,10 @@ const authSlice = createSlice({
         })
       }
     }).addCase(loadStudentPass.rejected, (state, action) => {
-      if (state.pass?.requestId === action.meta.requestId) state.pass.failed = true
+      if (state.pass?.requestId !== action.meta.requestId) return
+      state.pass.error = getStudentStatus(state.loginResponse).studentPassGenerated
+        ? 'Unable to load your passes. Please try again.'
+        : 'Unable to generate your passes. Please try again.'
     })
     builder.addCase(exchangeCallback.pending, (state, action) => {
       state.verification = {

@@ -490,10 +490,10 @@ export function ConvocationPassPage({ guests, photoUrl, student = STUDENT, guest
     return () => controller.abort()
   }, [token, passData])
 
-  if (pass?.failed) return (
+  if (pass?.error) return (
     <div className="page passes-page">
       <div className="panel empty-guest-state" role="alert">
-        <strong>Unable to load your pass.</strong>
+        <strong>{pass.error}</strong>
         <button type="button" className="secondary-button" onClick={() => void dispatch(loadStudentPass())}>Retry</button>
       </div>
     </div>

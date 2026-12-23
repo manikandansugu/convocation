@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux'
 import { getAttachmentPreview } from '../services/attachments'
 import { aadhaarDocumentIds, type SavedGuest } from '../services/guests'
 import type { RootState } from '../store'
+import { selectPassRequest } from '../store/auth'
 import { Icon } from './ui/Icon'
 
 interface SavedUploadProps {
@@ -85,6 +86,8 @@ interface SavedGuestDetailsProps {
 
 export function SavedGuestDetails({ guests, passIssued, onBack, onViewPass }: SavedGuestDetailsProps) {
   const token = useSelector((state: RootState) => state.auth.loginResponse?.token ?? '')
+  const { pending, error } = useSelector(selectPassRequest)
+  const label = passIssued ? 'View Passes' : 'Generate Passes'
   return (
     <section className="panel guest-addition-card">
       <header>
@@ -94,10 +97,11 @@ export function SavedGuestDetails({ guests, passIssued, onBack, onViewPass }: Sa
       <div className="guest-form-list">
         {guests.map((guest) => <SavedGuestCard key={guest.convoc_guest_id} guest={guest} token={token} />)}
       </div>
+      {error && <p className="pass-request-error" role="alert">{error}</p>}
       <div className="screen-actions">
-        <button type="button" className="secondary-button" onClick={onBack}>Back</button>
-        <button type="button" className="flow-primary" onClick={onViewPass}>
-          {passIssued ? 'View Passes' : 'Generate Passes'} <Icon name="arrow" size={18}/>
+        <button type="button" className="secondary-button" onClick={onBack} disabled={pending}>Back</button>
+        <button type="button" className="flow-primary" onClick={onViewPass} disabled={pending}>
+          {pending ? (passIssued ? 'Loading passes…' : 'Generating passes…') : label} <Icon name="arrow" size={18}/>
         </button>
       </div>
     </section>

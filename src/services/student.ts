@@ -114,6 +114,8 @@ export function guestPassPhotoFallback(
 
 interface StudentPassRow extends ConvocationStudentPassRecord {
   convoc_reg_no?: string | null
+  success?: boolean
+  status?: string
 }
 
 export async function loadConvocationStudentPass(
@@ -142,6 +144,9 @@ export async function loadConvocationStudentPass(
   if (typeof body === 'string') body = JSON.parse(body)
   const rows: StudentPassRow[] = Array.isArray(body) ? body : [body]
   const record = rows.find((row) => Number(row?.student_id) === Number(studentId))
+  if (record?.success === false || /^(fail|failed|failure|error)$/i.test(String(record?.status ?? '').trim())) {
+    throw new Error('The server could not prepare the pass.')
+  }
   const registration = record?.stud_convoc_reg_no?.trim() || record?.convoc_reg_no?.trim()
   if (!record || !registration) throw new Error('The server did not return a valid student pass.')
   const details = Array.isArray(record.student_guest_details) ? record.student_guest_details : []

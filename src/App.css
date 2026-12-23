@@ -408,7 +408,8 @@ h1 { margin: 0; font-family: var(--display); font-size: clamp(29px, 3vw, 39px); 
 .razorpay-method-note > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .razorpay-method-note strong { color: #263244; font-size: 14.5px; font-weight: 700; }
 .razorpay-method-note small { width: 100%; max-width: none; color: #64748b; font-size: 14px; line-height: 1.5; }
-.payment-error { margin: 14px 0 0; padding: 11px 13px; border: 1px solid #efc3c3; border-radius: 8px; color: #a63d3d; background: #fff4f4; font-size: 14px; line-height: 1.45; }
+.payment-error, .pass-request-error { margin: 14px 0 0; padding: 11px 13px; border: 1px solid #efc3c3; border-radius: 8px; color: #a63d3d; background: #fff4f4; font-size: 14px; line-height: 1.45; }
+.payment-receipt .pass-request-error { margin: 0 0 14px; }
 .payment-receipt {
   max-width: 500px;
   margin: 12px auto 0;

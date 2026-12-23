@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSelector } from 'react-redux'
+import { selectPassRequest } from '../store/auth'
 import { GuestPhotoInput } from '../components/GuestPhotoInput'
 import { SavedGuestDetails } from '../components/SavedGuestDetails'
 import { Icon } from '../components/ui/Icon'
@@ -91,11 +93,13 @@ function GuestForm({ maxGuests = DEFAULT_MAX_GUESTS, passIssued, onBack, onConti
   const [readingPhotos, setReadingPhotos] = useState<Record<number, boolean>>({})
   const processingPhoto = Object.values(readingPhotos).some(Boolean)
   const [saving, setSaving] = useState(false)
+  const { pending, error: passError } = useSelector(selectPassRequest)
+  const busy = saving || pending
   const [saveError, setSaveError] = useState('')
   const [disclaimerAccepted, setDisclaimerAccepted] = useState(false)
-  const guestFormDisabled = !addingGuests || saving
+  const guestFormDisabled = !addingGuests || busy
   const submitLabel = passIssued ? (addingGuests ? 'Save Guest' : 'View Passes') : 'Generate Passes'
-  const submitDisabled = saving || (addingGuests && (
+  const submitDisabled = busy || (addingGuests && (
     processingPhoto || !disclaimerAccepted || Object.values(guestFiles).some(validateGuestFiles)
   ))
 
@@ -151,7 +155,7 @@ function GuestForm({ maxGuests = DEFAULT_MAX_GUESTS, passIssued, onBack, onConti
           <input
             type="checkbox"
             checked={addingGuests}
-            disabled={saving}
+            disabled={busy}
             onChange={(event) => setAddingGuests(event.target.checked)}
           />
           {maxGuests === 1 ? 'Add Guest Details' : 'I want to add guests'}
@@ -210,10 +214,13 @@ function GuestForm({ maxGuests = DEFAULT_MAX_GUESTS, passIssued, onBack, onConti
         </label>
         <small>This acknowledgement is mandatory before a guest pass can be generated.</small>
       </section>
-      {addingGuests && saveError && <p role="alert">{saveError}</p>}
+      {addingGuests && saveError ? <p role="alert">{saveError}</p>
+        : !saving && passError && <p className="pass-request-error" role="alert">{passError}</p>}
       <div className="screen-actions">
-        <button type="button" className="secondary-button" disabled={saving} onClick={onBack}>Back</button>
-        <button className="flow-primary" type="submit" disabled={submitDisabled}>{saving ? 'Saving guests…' : submitLabel} <Icon name="arrow" size={18}/></button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={onBack}>Back</button>
+        <button className="flow-primary" type="submit" disabled={submitDisabled}>
+          {saving ? 'Saving guests…' : pending ? 'Generating passes…' : submitLabel} <Icon name="arrow" size={18}/>
+        </button>
       </div>
     </form>
   )
